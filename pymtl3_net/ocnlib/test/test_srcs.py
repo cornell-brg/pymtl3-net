@@ -2,36 +2,36 @@
 ==========================================================================
 test_srcs.py
 ==========================================================================
-A collection of test sources.
+A collection of test sources for multi-flit packets.
 
 Author : Yanghui Ou
-  Date : Feb 2, 2020
+  Date : Feb 2, 2020; Dec 5, 2026
 '''
 from collections import deque
 from pymtl3 import *
-from pymtl3.stdlib.ifcs import RecvCL2SendRTL
 from pymtl3.stdlib.stream.ifcs import SendIfcRTL
 
-from ..ifcs.enrdy_adapters import Recv2OutValRdy
 
 #-------------------------------------------------------------------------
 # MflitPacketSourceCL
 #-------------------------------------------------------------------------
-# pkts                : a list of MflitPacket objects.
-# initial_delay       : number of cycles before sending the very first flit.
-# flit_interval_delay : number of cycles between each flit in a packet.
-# packet_interval_delay  : number of cycles between each packet.
-# TODO: check if inputs packtes are valid
+# pkts                  : a list of MflitPacket objects.
+# initial_delay         : number of cycles before sending the first flit.
+# flit_interval_delay   : number of cycles between each flit in a packet.
+# packet_interval_delay : number of cycles between each packet.
 
 class MflitPacketSourceCL( Component ):
 
-  def construct( s, Format, pkts, initial_delay=0, flit_interval_delay=0, packet_interval_delay=0 ):
+  def construct( s, Format, pkts, initial_delay=0, flit_interval_delay=0,
+                 packet_interval_delay=0 ):
 
     # Interface
+
     PhitType = mk_bits( Format.nbits )
     s.send = CallerIfcCL( Type=PhitType )
 
     # Metadata
+
     s.pkts    = deque( pkts )
     s.cur_pkt = None
     s.count   = initial_delay
@@ -39,6 +39,7 @@ class MflitPacketSourceCL( Component ):
     s.p_delay = packet_interval_delay
 
     # Update block
+
     @update_once
     def up_src_send():
       if s.count > 0:
@@ -64,9 +65,13 @@ class MflitPacketSourceCL( Component ):
   def line_trace( s ):
     return f'({s.count}){s.send}'
 
+
 #-------------------------------------------------------------------------
 # MflitPacketSourceRTL
 #-------------------------------------------------------------------------
+# Native val/rdy stream test source for multi-flit packets.
+# Registered outputs guarantee send.val never depends combinationally on
+# send.rdy.
 
 class MflitPacketSourceRTL( Component ):
 
@@ -75,18 +80,51 @@ class MflitPacketSourceRTL( Component ):
 
     PhitType = mk_bits( Format.nbits )
 
-    s.send    = SendIfcRTL( PhitType )
-    s.src_cl  = MflitPacketSourceCL( Format, pkts, initial_delay, flit_interval_delay,
-                                         packet_interval_delay )
-    s.adapter = RecvCL2SendRTL( PhitType )
-    s.ifc     = Recv2OutValRdy( PhitType )
+    # Interface
 
-    connect( s.src_cl.send,  s.adapter.recv )
-    connect( s.adapter.send, s.ifc.recv     )
-    connect( s.ifc.send,     s.send         )
+    s.send = SendIfcRTL( PhitType )
+
+    # Flatten packets into (flit, is_last_flit_of_pkt) pairs without
+    # mutating caller-owned MflitPacket instances.
+
+    s.flit_seq = []
+    for pkt in pkts:
+      assert len( pkt.flits ) > 0, \
+        'MflitPacketSourceRTL received an empty packet!'
+      last_i = len( pkt.flits ) - 1
+      for idx, flit in enumerate( pkt.flits ):
+        s.flit_seq.append( ( PhitType( flit ), idx == last_i ) )
+
+    s.idx   = 0
+    s.count = 0
+
+    @update_ff
+    def up_src():
+      if s.reset:
+        s.idx   = 0
+        s.count = initial_delay
+        s.send.val <<= 0
+        s.send.msg <<= 0
+
+      else:
+        if s.send.val & s.send.rdy:
+          _, is_last = s.flit_seq[ s.idx ]
+          s.idx += 1
+          s.count = packet_interval_delay if is_last else flit_interval_delay
+
+        if s.count > 0:
+          s.count -= 1
+          s.send.val <<= 0
+
+        else: # s.count == 0
+          if s.idx < len( s.flit_seq ):
+            s.send.val <<= 1
+            s.send.msg <<= s.flit_seq[ s.idx ][0]
+          else:
+            s.send.val <<= 0
 
   def done( s ):
-    return s.src_cl.done()
+    return s.idx >= len( s.flit_seq )
 
   def line_trace( s ):
     return f'{s.send}'
