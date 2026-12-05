@@ -4,7 +4,7 @@
 # Mesh network cycle level implementation.
 #
 # Author : Yanghui Ou
-#   Date : May 21, 2019
+#   Date : May 21, 2019; Dec 5, 2026
 
 from pymtl3 import *
 from pymtl3.stdlib.queues import BypassQueueCL
@@ -40,13 +40,15 @@ class MeshNetworkCL( Component ):
     s.channels = [ ChannelCL( PacketType, latency = chl_lat)
                  for _ in range( num_channels ) ]
 
-    # Connet unused port to dummy queues
+    # Connect unused ports to dummy queues
+
     s.dangling_q_n = [ BoundaryUnit( default_rdy=False ) for _ in range( ncols ) ]
     s.dangling_q_s = [ BoundaryUnit( default_rdy=False ) for _ in range( ncols ) ]
     s.dangling_q_w = [ BoundaryUnit( default_rdy=False ) for _ in range( nrows ) ]
     s.dangling_q_e = [ BoundaryUnit( default_rdy=False ) for _ in range( nrows ) ]
 
     # Connect routers together in Mesh
+
     chl_id  = 0
     for i in range( s.num_routers ):
       if i // ncols > 0:
@@ -111,6 +113,7 @@ class MeshNetworkCL( Component ):
         s.routers[i].send[ EAST ] //= s.dangling_q_e[ i // ncols ].recv
 
     # Set the position of each router
+
     for y in range( nrows ):
       for x in range( ncols ):
         idx = y * ncols + x
@@ -134,9 +137,11 @@ class WrappedMeshNetCL( Component ):
     chl_lat = 0
   ):
     s.nterminals = nrows * ncols
-    s.recv = [ CalleeIfcCL( PacketType )  for _ in range( s.nterminals ) ]
-    s.give = [ CalleeIfcCL( PacketType )  for _ in range( s.nterminals ) ]
-    s.net = MeshNetworkCL( PacketType, PositionType, ncols, nrows, chl_lat )
+
+    s.recv = [ CalleeIfcCL( Type=PacketType ) for _ in range( s.nterminals ) ]
+    s.give = [ CalleeIfcCL( Type=PacketType ) for _ in range( s.nterminals ) ]
+
+    s.net   = MeshNetworkCL( PacketType, PositionType, ncols, nrows, chl_lat )
     s.out_q = [ BypassQueueCL( num_entries=1 ) for _ in range( s.nterminals ) ]
     for i in range( s.nterminals ):
       s.recv[i]      //= s.net.recv[i]

@@ -3,11 +3,12 @@
 #=========================================================================
 # A DOR route unit with get/give interface for Torus topology in CL.
 #
-# Author : Cheng Tan
-#   Date : May 20, 2019
+# Author : Cheng Tan, Yanghui Ou
+#   Date : May 20, 2019; Dec 5, 2026
 
-from directions import *
 from pymtl3 import *
+
+from .directions import *
 
 
 class DORYTorusRouteUnitCL( Component ):
@@ -26,47 +27,54 @@ class DORYTorusRouteUnitCL( Component ):
 
     # Interface
 
-    s.get  = CallerIfcCL()
-    s.give = [ CalleeIfcCL() for _ in range ( s.num_outports ) ]
+    s.get  = CallerIfcCL( Type=PacketType )
+    s.give = [ CalleeIfcCL( Type=PacketType )
+               for _ in range( s.num_outports ) ]
     s.pos  = InPort( PositionType )
 
-    # Componets
+    # Components
 
     s.rdy_lst = [ False for _ in range( s.num_outports ) ]
     s.msg     = None
 
     # Routing logic
 
-    @update
+    @update_once
     def up_ru_routing():
 
       if s.msg is None and s.get.rdy():
         s.msg = s.get()
+
+      s.rdy_lst = [ False for _ in range( s.num_outports ) ]
       if s.msg is not None:
-        if s.pos.pos_x == s.msg.dst_x and s.pos.pos_y == s.msg.dst_y:
+        pos_x = int( s.pos.pos_x )
+        pos_y = int( s.pos.pos_y )
+        dst_x = int( s.msg.dst_x )
+        dst_y = int( s.msg.dst_y )
+        if pos_x == dst_x and pos_y == dst_y:
           s.rdy_lst[SELF] = True
-        elif s.msg.dst_y < s.pos.pos_y:
-          if s.pos.pos_y - s.msg.dst_y <= s.rows - s.pos.pos_y + s.msg.dst_y:
-            s.rdy_lst[SOUTH] = True
+        elif dst_y != pos_y:
+          if dst_y < pos_y:
+            south_dist = pos_y - dst_y
+            north_dist = s.rows - south_dist
           else:
+            north_dist = dst_y - pos_y
+            south_dist = s.rows - north_dist
+          if north_dist < south_dist:
             s.rdy_lst[NORTH] = True
-        elif s.msg.dst_y > s.pos.pos_y:
-          if s.msg.dst_y - s.pos.pos_y <= s.rows - s.msg.dst_y + s.pos.pos_y:
-            s.rdy_lst[NORTH] = True
           else:
             s.rdy_lst[SOUTH] = True
-        elif s.msg.dst_x < s.pos.pos_x:
-          if s.pos.pos_x - s.msg.dst_x <= s.cols - s.pos.pos_x + s.msg.dst_x:
-            s.rdy_lst[WEST] = True
-          else:
-            s.rdy_lst[EAST] = True
         else:
-          if s.msg.dst_x - s.pos.pos_x <= s.rows - s.msg.dst_x + s.pos.pos_x:
-            s.rdy_lst[EAST] = True
+          if dst_x < pos_x:
+            west_dist = pos_x - dst_x
+            east_dist = s.cols - west_dist
           else:
+            east_dist = dst_x - pos_x
+            west_dist = s.cols - east_dist
+          if west_dist < east_dist:
             s.rdy_lst[WEST] = True
-      else:
-        s.rdy_lst = [ False for _ in range( s.num_outports ) ]
+          else:
+            s.rdy_lst[EAST] = True
 
     # Assign method and ready
 

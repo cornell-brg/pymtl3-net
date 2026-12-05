@@ -5,12 +5,13 @@ RingNetworkCL.py
 Cycle level ring network implementation.
 
 Author : Yanghui Ou
-  Date : May 19, 2019
+  Date : May 19, 2019; Dec 5, 2026
 """
-from pymtl3_net.channel.ChannelCL import ChannelCL
-from directions import *
 from pymtl3 import *
-from RingRouterCL import RingRouterCL
+from pymtl3_net.channel.ChannelCL import ChannelCL
+
+from .directions import *
+from .RingRouterCL import RingRouterCL
 
 
 class RingNetworkCL( Component ):
@@ -24,39 +25,40 @@ class RingNetworkCL( Component ):
 
     # Interface
 
-    s.recv = [ CalleeIfcCL() for _ in range(s.num_terminals) ]
-    s.send = [ CallerIfcCL() for _ in range(s.num_terminals) ]
+    s.recv = [ CalleeIfcCL( Type=PacketType )
+               for _ in range( s.num_terminals ) ]
+    s.send = [ CallerIfcCL( Type=PacketType )
+               for _ in range( s.num_terminals ) ]
 
     # Components
 
-    s.routers    = [ RingRouterCL( PacketType, PositionType )
-                     for i in range( s.nrouters ) ]
+    s.routers  = [ RingRouterCL( PacketType, PositionType,
+                                 num_routers=nrouters )
+                   for _ in range( s.nrouters ) ]
 
-    s.channels   = [ ChannelCL( PacketType, latency = chl_lat)
-                     for _ in range( num_channels ) ]
+    s.channels = [ ChannelCL( PacketType, latency = chl_lat )
+                   for _ in range( num_channels ) ]
 
-    # Connect s.routers together in Mesh
+    # Connect routers together in Ring
 
     chl_id = 0
     for i in range( s.nrouters ):
-      s.connect( s.routers[i].send[RIGHT], s.channels[chl_id].recv                   )
-      s.connect( s.channels[chl_id].send,  s.routers[(i+1)%nrouters].recv[LEFT] )
+      next_id = ( i + 1 ) % nrouters
+      s.routers[i].send[RIGHT]      //= s.channels[chl_id].recv
+      s.channels[chl_id].send       //= s.routers[next_id].recv[LEFT]
       chl_id += 1
 
-      s.connect( s.routers[(i+1)%nrouters].send[LEFT], s.channels[chl_id].recv  )
-      s.connect( s.channels[chl_id].send,                 s.routers[i].recv[RIGHT] )
+      s.routers[next_id].send[LEFT] //= s.channels[chl_id].recv
+      s.channels[chl_id].send       //= s.routers[i].recv[RIGHT]
       chl_id += 1
 
       # Connect the self port (with Network Interface)
 
-      s.connect(s.recv[i], s.routers[i].recv[SELF])
-      s.connect(s.send[i], s.routers[i].send[SELF])
+      s.recv[i] //= s.routers[i].recv[SELF]
+      s.send[i] //= s.routers[i].send[SELF]
 
-    # FIXME: unable to connect a struct to a port.
-    @update
-    def up_pos():
-      for r in range( s.nrouters ):
-        s.routers[r].pos = PositionType( r )
+    for r in range( s.nrouters ):
+      s.routers[r].pos //= PositionType( r )
 
   def line_trace( s ):
     return "|".join(
