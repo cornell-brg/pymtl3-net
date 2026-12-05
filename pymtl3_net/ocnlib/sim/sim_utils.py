@@ -4,9 +4,8 @@ sim_utils.py
 ==========================================================================
 Utility functions for pyocn script.
 
-Author: Yanghui Ou
-  Date: Sep 24, 2019
-
+Author : Yanghui Ou
+  Date : Sep 24, 2019; Dec 5, 2026
 """
 import argparse
 import os
@@ -31,8 +30,8 @@ from pymtl3_net.ocnlib.sim.CLNetWrapper import CLNetWrapper
 from pymtl3 import *
 from pymtl3.passes.backends.verilog import VerilogTranslationPass
 from pymtl3.passes import VcdGenerationPass
-from pymtl3_net.ringnet import RingNetworkRTL
-from pymtl3_net.torusnet import TorusNetworkRTL
+from pymtl3_net.ringnet import RingNetworkCL, RingNetworkRTL
+from pymtl3_net.torusnet import TorusNetworkCL, TorusNetworkRTL
 
 seed( 0xfaceb00c )
 
@@ -139,13 +138,19 @@ def _mk_mesh_net( opts ):
 #-------------------------------------------------------------------------
 
 def _mk_ring_net( opts ):
-  nterminals = opts.nterminals
+  nterminals    = opts.nterminals
   payload_nbits = opts.channel_bw
   channel_lat   = opts.channel_lat
 
   Pos = mk_ring_pos( nterminals )
   Pkt = mk_ring_pkt( nterminals, vc=2, payload_nbits=payload_nbits )
-  net = RingNetworkRTL( Pkt, Pos, nterminals, channel_lat, vc=2, credit_line=2 )
+  if hasattr( opts, 'cl' ) and opts.cl:
+    cl_net = RingNetworkCL( Pkt, Pos, nterminals, channel_lat )
+    net    = CLNetWrapper( Pkt, cl_net, nterminals )
+  else:
+    net = RingNetworkRTL(
+      Pkt, Pos, nterminals, channel_lat, vc=2, credit_line=2
+    )
   return net
 
 #-------------------------------------------------------------------------
@@ -153,14 +158,21 @@ def _mk_ring_net( opts ):
 #-------------------------------------------------------------------------
 
 def _mk_torus_net( opts ):
-  ncols = opts.ncols
-  nrows = opts.nrows
+  ncols         = opts.ncols
+  nrows         = opts.nrows
+  nports        = ncols * nrows
   payload_nbits = opts.channel_bw
   channel_lat   = opts.channel_lat
 
   Pos = mk_mesh_pos( ncols, nrows )
   Pkt = mk_mesh_pkt( ncols, nrows, vc=2, payload_nbits=payload_nbits )
-  net = TorusNetworkRTL( Pkt, Pos, ncols, nrows, channel_lat, vc=2, credit_line=2 )
+  if hasattr( opts, 'cl' ) and opts.cl:
+    cl_net = TorusNetworkCL( Pkt, Pos, ncols, nrows, channel_lat )
+    net    = CLNetWrapper( Pkt, cl_net, nports )
+  else:
+    net = TorusNetworkRTL(
+      Pkt, Pos, ncols, nrows, channel_lat, vc=2, credit_line=2
+    )
   return net
 
 #-------------------------------------------------------------------------
@@ -168,6 +180,8 @@ def _mk_torus_net( opts ):
 #-------------------------------------------------------------------------
 
 def _mk_cmesh_net( opts ):
+  if hasattr( opts, 'cl' ) and opts.cl:
+    raise NotImplementedError( 'CL simulation is not supported for cmesh' )
   ncols = opts.ncols
   nrows = opts.nrows
   payload_nbits = opts.channel_bw
@@ -186,6 +200,8 @@ def _mk_cmesh_net( opts ):
 #-------------------------------------------------------------------------
 
 def _mk_bfly_net( opts ):
+  if hasattr( opts, 'cl' ) and opts.cl:
+    raise NotImplementedError( 'CL simulation is not supported for bfly' )
   kary = opts.kary
   nfly = opts.nfly
   payload_nbits = opts.channel_bw
@@ -227,8 +243,8 @@ def _gen_mesh_pkt( opts, timestamp, src_id ):
   payload_nbits = opts.channel_bw
   nports = ncols * nrows
 
-  x_type = mk_bits( clog2( opts.ncols ) )
-  y_type = mk_bits( clog2( opts.nrows ) )
+  x_type = mk_bits( clog2( opts.ncols ) ) if opts.ncols != 1 else Bits1
+  y_type = mk_bits( clog2( opts.nrows ) ) if opts.nrows != 1 else Bits1
 
   pkt = mk_mesh_pkt( ncols, nrows, vc=1, payload_nbits=payload_nbits )()
   pkt.payload = timestamp
@@ -270,8 +286,8 @@ def _gen_torus_pkt( opts, timestamp, src_id ):
   payload_nbits = opts.channel_bw
   nports = ncols * nrows
 
-  x_type = mk_bits( clog2( opts.ncols ) )
-  y_type = mk_bits( clog2( opts.nrows ) )
+  x_type = mk_bits( clog2( opts.ncols ) ) if opts.ncols != 1 else Bits1
+  y_type = mk_bits( clog2( opts.nrows ) ) if opts.nrows != 1 else Bits1
 
   pkt = mk_mesh_pkt( ncols, nrows, vc=2, payload_nbits=payload_nbits )()
   pkt.payload = timestamp
@@ -299,9 +315,10 @@ def _gen_cmesh_pkt( opts, timestamp, src_id ):
   router_ninports  = opts.nterminals_each + 4
   router_noutports = opts.nterminals_each + 4
 
-  x_type = mk_bits( clog2( ncols ) )
-  y_type = mk_bits( clog2( nrows ) )
-  t_type = mk_bits( clog2( nterminals_each ) )
+  x_type = mk_bits( clog2( ncols ) ) if ncols != 1 else Bits1
+  y_type = mk_bits( clog2( nrows ) ) if nrows != 1 else Bits1
+  t_type = ( mk_bits( clog2( nterminals_each ) )
+             if nterminals_each != 1 else Bits1 )
 
   pkt = mk_cmesh_pkt( ncols, nrows, router_ninports, router_noutports,
                       vc=1, payload_nbits=payload_nbits )()
@@ -383,7 +400,7 @@ def mk_net_arg_parser( topo ):
 
   p = argparse.ArgumentParser(
     # description = f'{topo}',
-    usage = f'./pymtl-net sim {topo} [<flags>]',
+    usage = f'./pymtl3-net sim {topo} [<flags>]',
   )
   _net_arg_dict[ topo ]( p )
   return p
@@ -394,7 +411,7 @@ def mk_net_arg_parser( topo ):
 
 def mk_net_inst( topo, opts ):
   if not topo in _net_arg_dict:
-    raise Exception( f'Unkonwn network topology {topo}' )
+    raise Exception( f'Unknown network topology {topo}' )
   return _net_inst_dict[ topo ]( opts )
 
 #-------------------------------------------------------------------------
@@ -403,7 +420,7 @@ def mk_net_inst( topo, opts ):
 
 def get_nports( topo,  opts ):
   if not topo in _net_arg_dict:
-    raise Exception( f'Unkonwn network topology {topo}' )
+    raise Exception( f'Unknown network topology {topo}' )
   return _net_nports_dict[ topo ]( opts )
 
 #-------------------------------------------------------------------------
@@ -412,14 +429,14 @@ def get_nports( topo,  opts ):
 
 @dataclass
 class SimResult:
-  injection_rate : int   = 0
-  avg_latency    : float = 0.0
-  pkt_generated  : int   = 0
-  mpkt_received  : int   = 0
-  total_received : int   = 0
-  sim_ncycles    : int   = 0
-  elapsed_time   : float = 0.0
-  timeout        : bool  = False
+  injection_rate  : int   = 0
+  avg_latency     : float = 0.0
+  total_generated : int   = 0
+  mpkt_received   : int   = 0
+  total_received  : int   = 0
+  sim_ncycles     : int   = 0
+  elapsed_time    : float = 0.0
+  timeout         : bool  = False
 
   def print_result( self ):
     print( f'injection_rate    : {self.injection_rate} %' )
@@ -431,7 +448,12 @@ class SimResult:
     print( f'elapsed time      : {self.elapsed_time:.2f} sec'  )
 
   def to_row( self ):
-    return f'| {self.injection_rate:4} | {self.avg_latency:8.2f} | {self.sim_ncycles/self.elapsed_time:5.1f} |'
+    speed = ( self.sim_ncycles / self.elapsed_time
+              if self.elapsed_time > 0 else 0.0 )
+    return (
+      f'| {self.injection_rate:4} | {self.avg_latency:8.2f} | '
+      f'{speed:5.1f} |'
+    )
 
 #-------------------------------------------------------------------------
 # net_simulate
@@ -440,7 +462,7 @@ class SimResult:
 
 def net_simulate( topo, opts ):
   if not topo in _net_arg_dict:
-    raise Exception( f'Unkonwn network topology {topo}' )
+    raise Exception( f'Unknown network topology {topo}' )
 
   # Metadata
   nports = get_nports( topo, opts )
@@ -494,74 +516,93 @@ def net_simulate( topo, opts ):
   start_time = time.monotonic()
 
   while True:
+
+    # Generate packets into source queues
+
     for i in range( nports ):
+      if randint( 1, 100 ) <= injection_rate:
 
-      # Inject packets to source queue
-      if randint(1,100) <= injection_rate:
-
-        # TODO: use number of packets
         # Warmup phase - inject non-measure packet
+
         if ncycles <= warmup_ncycles:
-          # FIXME: we may want to convert ncycles to bits
           pkt = _pkt_gen_dict[ topo ]( opts, p_type(0), i )
 
         # Sample phase - inject measure packet
+
         elif mpkt_generated < measure_npackets:
-          pkt = _pkt_gen_dict[ topo ]( opts, b32(ncycles), i )
+          pkt = _pkt_gen_dict[ topo ](
+            opts, p_type( ncycles, trunc_int=True ), i
+          )
           mpkt_generated += 1
 
         # Drain phase - just inject
+
         else:
           pkt = _pkt_gen_dict[ topo ]( opts, p_type(0), i )
 
         total_generated += 1
         src_q[i].append( pkt )
 
-      # Inject packets from source queue to network
-      if len( src_q[i] ) > 0 and net.recv[i].rdy:
-        recv_pkt = src_q[i].popleft()
-        net.recv[i].msg @= recv_pkt
-        net.recv[i].val  @= 1
-        if int(recv_pkt.payload) > 0:
-          mpkt_injected += 1
-      else:
-        net.recv[i].val  @= 0
+    # Drive all input ports independent of rdy
 
-      # Receive packets from network
+    for i in range( nports ):
+      if len( src_q[i] ) > 0:
+        net.recv[i].msg @= src_q[i][0]
+        net.recv[i].val @= 1
+      else:
+        net.recv[i].val @= 0
+
+    # Settle combinational logic before observing val/rdy handshakes
+
+    net.sim_eval_combinational()
+
+    # Observe input and output handshakes
+
+    for i in range( nports ):
+      if net.recv[i].val and net.recv[i].rdy:
+        recv_pkt = src_q[i].popleft()
+        if int( recv_pkt.payload ) > 0:
+          mpkt_injected += 1
+
       if net.send[i].val:
         total_received += 1
-        if int(net.send[i].msg.payload) > 0:
-          timestamp = int(net.send[i].msg.payload)
+        if int( net.send[i].msg.payload ) > 0:
+          timestamp      = int( net.send[i].msg.payload )
           total_latency += ( ncycles - timestamp )
           mpkt_received += 1
 
-      # Check finish
+    # Check finish
 
-      if mpkt_received >= opts.measure_npackets and mpkt_generated == measure_npackets:
-        elapsed_time = time.monotonic() - start_time
-        result = SimResult()
-        result.injection_rate  = injection_rate
-        result.avg_latency     = float( total_latency ) / mpkt_received
-        result.total_generated = total_generated
-        result.mpkt_received   = mpkt_received
-        result.total_received  = total_received
-        result.sim_ncycles     = ncycles
-        result.elapsed_time    = elapsed_time
-        return result
+    if ( mpkt_received >= opts.measure_npackets and
+         mpkt_generated == measure_npackets ):
+      elapsed_time = time.monotonic() - start_time
+      avg_lat = ( float( total_latency ) / mpkt_received
+                  if mpkt_received > 0 else 0.0 )
+      result = SimResult()
+      result.injection_rate  = injection_rate
+      result.avg_latency     = avg_lat
+      result.total_generated = total_generated
+      result.mpkt_received   = mpkt_received
+      result.total_received  = total_received
+      result.sim_ncycles     = ncycles
+      result.elapsed_time    = elapsed_time
+      return result
 
-      elif ncycles >= timeout_ncycles:
-        elapsed_time = time.monotonic() - start_time
-        result = SimResult()
-        result.injection_rate  = injection_rate
-        result.avg_latency     = float( total_latency ) / mpkt_received
-        result.total_generated = total_generated
-        result.mpkt_received   = mpkt_received
-        result.total_received  = total_received
-        result.sim_ncycles     = ncycles
-        result.elapsed_time    = elapsed_time
-        result.timeout         = True
-        vprint( ' - TIMEOUT!' )
-        return result
+    elif ncycles >= timeout_ncycles:
+      elapsed_time = time.monotonic() - start_time
+      avg_lat = ( float( total_latency ) / mpkt_received
+                  if mpkt_received > 0 else 0.0 )
+      result = SimResult()
+      result.injection_rate  = injection_rate
+      result.avg_latency     = avg_lat
+      result.total_generated = total_generated
+      result.mpkt_received   = mpkt_received
+      result.total_received  = total_received
+      result.sim_ncycles     = ncycles
+      result.elapsed_time    = elapsed_time
+      result.timeout         = True
+      vprint( ' - TIMEOUT!' )
+      return result
 
     # Advance simulation
 
@@ -580,7 +621,7 @@ def net_simulate( topo, opts ):
 
 def net_simulate_cl( topo, opts ):
   if not topo in _net_arg_dict:
-    raise Exception( f'Unkonwn network topology {topo}' )
+    raise Exception( f'Unknown network topology {topo}' )
 
   # Metadata
   nports = get_nports( topo, opts )
@@ -638,7 +679,9 @@ def net_simulate_cl( topo, opts ):
 
         # Sample phase - inject measure packet
         elif mpkt_generated < measure_npackets:
-          pkt = _pkt_gen_dict[ topo ]( opts, b32(ncycles), i )
+          pkt = _pkt_gen_dict[ topo ](
+            opts, p_type( ncycles, trunc_int=True ), i
+          )
           mpkt_generated += 1
 
         # Drain phase - just inject
@@ -666,11 +709,14 @@ def net_simulate_cl( topo, opts ):
 
       # Check finish
 
-      if mpkt_received >= opts.measure_npackets and mpkt_generated == measure_npackets:
+      if ( mpkt_received >= opts.measure_npackets and
+           mpkt_generated == measure_npackets ):
         elapsed_time = time.monotonic() - start_time
+        avg_lat = ( float( total_latency ) / mpkt_received
+                    if mpkt_received > 0 else 0.0 )
         result = SimResult()
         result.injection_rate  = injection_rate
-        result.avg_latency     = float( total_latency ) / mpkt_received
+        result.avg_latency     = avg_lat
         result.total_generated = total_generated
         result.mpkt_received   = mpkt_received
         result.total_received  = total_received
@@ -680,9 +726,11 @@ def net_simulate_cl( topo, opts ):
 
       elif ncycles >= timeout_ncycles:
         elapsed_time = time.monotonic() - start_time
+        avg_lat = ( float( total_latency ) / mpkt_received
+                    if mpkt_received > 0 else 0.0 )
         result = SimResult()
         result.injection_rate  = injection_rate
-        result.avg_latency     = float( total_latency ) / mpkt_received
+        result.avg_latency     = avg_lat
         result.total_generated = total_generated
         result.mpkt_received   = mpkt_received
         result.total_received  = total_received
@@ -793,11 +841,12 @@ def gen_verilog( topo, opts ):
 
 def smoke_test( topo, opts ):
   if not topo in _net_arg_dict:
-    raise Exception( f'Unkonwn network topology {topo}' )
+    raise Exception( f'Unknown network topology {topo}' )
 
   # Metadata
   nports = get_nports( topo, opts )
   p_type = mk_bits( opts.channel_bw )
+  is_cl  = getattr( opts, 'cl', False )
 
   # Instantiate network instance
   vprint( f' - instantiating {topo} with {nports} terminals')
@@ -817,44 +866,74 @@ def smoke_test( topo, opts ):
   net.sim_tick()
 
   vprint( f' - simulation starts' )
-  ncycles = 0
-
-  for i in range( nports ):
-    net.send[i].rdy @= 1 # Always ready
-
-  # Inject a packet to port 0
-
-  net.recv[0].val  @= 1
-  while not net.recv[0].rdy:
-    if opts.trace:
-      print( f'{ncycles:3}: {net.line_trace()}' )
-    net.sim_tick()
-    ncycles += 1
+  ncycles    = 0
+  max_cycles = 1000
 
   pkt_opts = deepcopy( opts )
   pkt_opts.pattern = 'complement'
-  pkt = _pkt_gen_dict[ topo ]( pkt_opts, p_type(1024), 0 )
-  net.recv[0].msg @= pkt
-  net.recv[0].val  @= 1
 
-  # Tick one cycle and stops injecting
-  if opts.trace:
-    print( f'{ncycles:3}: {net.line_trace()}' )
-  net.sim_tick()
-  ncycles += 1
-  net.recv[0].val @= 0
+  if is_cl:
+    pkt      = _pkt_gen_dict[ topo ]( pkt_opts, p_type(1024), 0 )
+    sent     = False
+    recv_pkt = None
+    while recv_pkt is None and ncycles < max_cycles:
+      if not sent and net.recv[0].rdy():
+        net.recv[0]( pkt )
+        sent = True
+      if net.give[ nports-1 ].rdy():
+        recv_pkt = net.give[ nports-1 ]()
+      if opts.trace:
+        print( f'{ncycles:3}: {net.line_trace()}' )
+      net.sim_tick()
+      ncycles += 1
 
-  # Wait until packets arrives
-  while not net.send[ nports-1 ].val:
+    if recv_pkt is not None and recv_pkt.payload == p_type(1024):
+      print( f' - [{_green}passed{_reset}]' )
+    else:
+      print( f' - [{_red}FAILED{_reset}]' )
+      sys.exit( 1 )
+
+  else:
+    for i in range( nports ):
+      net.send[i].rdy @= 1 # Always ready
+
+    # Inject a packet to port 0
+
+    pkt = _pkt_gen_dict[ topo ]( pkt_opts, p_type(1024), 0 )
+    net.recv[0].msg @= pkt
+    net.recv[0].val @= 1
+    net.sim_eval_combinational()
+    while not net.recv[0].rdy and ncycles < max_cycles:
+      if opts.trace:
+        print( f'{ncycles:3}: {net.line_trace()}' )
+      net.sim_tick()
+      ncycles += 1
+      net.sim_eval_combinational()
+
+    # Tick one cycle and stop injecting
+
     if opts.trace:
       print( f'{ncycles:3}: {net.line_trace()}' )
     net.sim_tick()
     ncycles += 1
+    net.recv[0].val @= 0
+    net.sim_eval_combinational()
 
-  if net.send[ nports-1 ].msg.payload == p_type(1024):
-    print( f' - [{_green}passed{_reset}]' )
-  else:
-    erint( f' - [{_red}FAILED{_reset}]' )
+    # Wait until packet arrives
+
+    while not net.send[ nports-1 ].val and ncycles < max_cycles:
+      if opts.trace:
+        print( f'{ncycles:3}: {net.line_trace()}' )
+      net.sim_tick()
+      ncycles += 1
+      net.sim_eval_combinational()
+
+    if ( net.send[ nports-1 ].val and
+         net.send[ nports-1 ].msg.payload == p_type(1024) ):
+      print( f' - [{_green}passed{_reset}]' )
+    else:
+      print( f' - [{_red}FAILED{_reset}]' )
+      sys.exit( 1 )
 
   # Extra ticks to improve waveform
   net.sim_tick()

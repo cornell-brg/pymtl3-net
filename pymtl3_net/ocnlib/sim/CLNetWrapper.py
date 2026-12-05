@@ -1,12 +1,11 @@
 """
 ==========================================================================
-utils.py
+CLNetWrapper.py
 ==========================================================================
-Utility functions for pyocn script.
+CL network wrapper for the pyocn simulation script.
 
-Author: Yanghui Ou
-  Date: Sep 24, 2019
-
+Author : Yanghui Ou
+  Date : Sep 24, 2019; Dec 5, 2026
 """
 from pymtl3 import *
 from pymtl3.stdlib.queues import BypassQueueCL
@@ -18,8 +17,8 @@ class CLNetWrapper( Component ):
 
     # Interface
 
-    s.recv = [ CalleeIfcCL( PktType ) for _ in range( nports ) ]
-    s.give = [ CalleeIfcCL( PktType ) for _ in range( nports ) ]
+    s.recv = [ CalleeIfcCL( Type=PktType ) for _ in range( nports ) ]
+    s.give = [ CalleeIfcCL( Type=PktType ) for _ in range( nports ) ]
 
     # Component
 

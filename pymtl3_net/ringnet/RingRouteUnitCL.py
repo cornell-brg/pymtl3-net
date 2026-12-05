@@ -5,11 +5,11 @@
 # It uses greedy routing algorithm.
 #
 # Author : Yanghui Ou
-#   Date : May 16, 2019
+#   Date : May 16, 2019; Dec 5, 2026
 
-from directions import *
 from pymtl3 import *
-from pymtl3.stdlib.queues import BypassQueueCL
+
+from .directions import *
 
 
 class RingRouteUnitCL( Component ):
@@ -19,12 +19,13 @@ class RingRouteUnitCL( Component ):
     # Constants
 
     s.num_outports = 3 # left, right, self
-    s.total_dist = num_routers-1
+    s.num_routers  = num_routers
 
     # Interface
 
-    s.get  = CallerIfcCL()
-    s.give = [ CalleeIfcCL() for _ in range ( s.num_outports ) ]
+    s.get  = CallerIfcCL( Type=PacketType )
+    s.give = [ CalleeIfcCL( Type=PacketType )
+               for _ in range( s.num_outports ) ]
     s.pos  = InPort( PositionType )
 
     # Components
@@ -32,22 +33,24 @@ class RingRouteUnitCL( Component ):
     s.rdy_lst = [ False for _ in range( s.num_outports ) ]
     s.msg     = None
 
-    @update
+    @update_once
     def ru_up_route():
       if s.msg is None and s.get.rdy():
         s.msg = s.get()
 
       s.rdy_lst = [ False for _ in range( s.num_outports ) ]
       if s.msg is not None:
-        if s.msg.dst == s.pos:
+        pos = int( s.pos )
+        dst = int( s.msg.dst )
+        if dst == pos:
           s.rdy_lst[SELF] = True
         else:
-          if s.msg.dst > s.pos:
-            right_dist = s.msg.dst - s.pos
-            left_dist  = s.total_dist - right_dist
+          if dst > pos:
+            right_dist = dst - pos
+            left_dist  = s.num_routers - right_dist
           else:
-            left_dist  = s.msg.dst - s.pos
-            right_dist = s.total_dist - left_dist
+            left_dist  = pos - dst
+            right_dist = s.num_routers - left_dist
           if left_dist < right_dist:
             s.rdy_lst[LEFT] = True
           else:

@@ -4,12 +4,13 @@
 # Cycle level Torus network implementation.
 #
 # Author : Yanghui Ou
-#   Date : Mar 21, 2019
+#   Date : Mar 21, 2019; Dec 5, 2026
 
-from pymtl3_net.channel.ChannelCL import ChannelCL
-from directions import *
 from pymtl3 import *
-from TorusRouterCL import TorusRouterCL
+from pymtl3_net.channel.ChannelCL import ChannelCL
+
+from .directions import *
+from .TorusRouterCL import TorusRouterCL
 
 
 class TorusNetworkCL( Component ):
@@ -26,40 +27,43 @@ class TorusNetworkCL( Component ):
 
     # Interface
 
-    s.recv = [ NonBlockingCallee() for _ in range(s.num_terminals) ]
-    s.send = [ NonBlockingCaller() for _ in range(s.num_terminals) ]
+    s.recv = [ CalleeIfcCL( Type=PacketType )
+               for _ in range( s.num_terminals ) ]
+    s.send = [ CallerIfcCL( Type=PacketType )
+               for _ in range( s.num_terminals ) ]
 
     # Components
 
-    s.routers  = [ TorusRouterCL( PacketType, PositionType )
-                    for i in range( s.num_routers ) ]
+    s.routers  = [ TorusRouterCL( PacketType, PositionType,
+                                  ncols=ncols, nrows=nrows )
+                   for _ in range( s.num_routers ) ]
 
-    s.channels = [ ChannelCL( PacketType, latency = chl_lat)
-                    for _ in range( num_channels ) ]
+    s.channels = [ ChannelCL( PacketType, latency = chl_lat )
+                   for _ in range( num_channels ) ]
 
     # Connect routers in Torus
 
-    chl_id  = 0
-    for i in range (s.num_routers):
+    chl_id = 0
+    for i in range( s.num_routers ):
 
-      s_idx = (i-nrows+s.num_routers) % s.num_routers
+      s_idx = ( i - ncols + s.num_routers ) % s.num_routers
       s.routers[i].send[SOUTH] //= s.channels[chl_id].recv
       s.channels[chl_id].send  //= s.routers[s_idx].recv[NORTH]
       chl_id += 1
 
-      n_idx = (i+nrows+s.num_routers) % s.num_routers
+      n_idx = ( i + ncols ) % s.num_routers
       s.routers[i].send[NORTH] //= s.channels[chl_id].recv
       s.channels[chl_id].send  //= s.routers[n_idx].recv[SOUTH]
       chl_id += 1
 
-      w_idx = i - ( i % ncols - (i-1) % ncols )
-      s.routers[i].send[WEST] //= s.channels[chl_id].recv
-      s.channels[chl_id].send //= s.routers[w_idx].recv[EAST]
+      w_idx = i - ( i % ncols - ( i - 1 ) % ncols )
+      s.routers[i].send[WEST]  //= s.channels[chl_id].recv
+      s.channels[chl_id].send  //= s.routers[w_idx].recv[EAST]
       chl_id += 1
 
-      e_idx = i + (i+1) % ncols - i % ncols
-      s.routers[i].send[EAST] //= s.channels[chl_id].recv
-      s.channels[chl_id].send //= s.routers[e_idx].recv[WEST]
+      e_idx = i + ( i + 1 ) % ncols - i % ncols
+      s.routers[i].send[EAST]  //= s.channels[chl_id].recv
+      s.channels[chl_id].send  //= s.routers[e_idx].recv[WEST]
       chl_id += 1
 
       # Connect the self port (with Network Interface)
@@ -67,12 +71,10 @@ class TorusNetworkCL( Component ):
       s.recv[i] //= s.routers[i].recv[SELF]
       s.send[i] //= s.routers[i].send[SELF]
 
-    @update
-    def up_pos():
-      for y in range( nrows ):
-        for x in range( ncols ):
-          idx = y * ncols + x
-          s.routers[idx].pos = PositionType( x, y )
+    for y in range( nrows ):
+      for x in range( ncols ):
+        idx = y * ncols + x
+        s.routers[idx].pos //= PositionType( x, y )
 
   def line_trace( s ):
     trace = [ "" for _ in range( s.num_terminals ) ]

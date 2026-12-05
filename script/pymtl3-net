@@ -5,9 +5,8 @@ pymtl3-net
 ==========================================================================
 Frontend script for simulating, generating, and testing on-chip networks.
 
-Author: Yanghui Ou
-  Date: Sep 24, 2019
-
+Author : Yanghui Ou
+  Date : Sep 24, 2019; Dec 5, 2026
 """
 import argparse
 import os
@@ -86,7 +85,10 @@ Available topologies:
     np.add_argument(       '--pattern', type=str, default='urandom', help='Traffic pattern. Default is urandom.',  metavar='' )
     np.add_argument(       '--warmup-ncycles',  type=int, default=1000, help='Number of cycles for warmup.',  metavar='' )
     np.add_argument(       '--measure-npackets', type=int, default=100, help='Number of packets for measuring.',  metavar='' )
-    np.add_argument(       '--timeout-ncycles', type=int, default=4000, help='Number of packets for measuring.',  metavar='' )
+    np.add_argument(
+      '--timeout-ncycles', type=int, default=4000, metavar='',
+      help='Maximum number of cycles before timeout.',
+    )
     np.add_argument(       '--sweep',      action='store_true', help='Run in sweep mode.' )
     np.add_argument(       '--sweep-step', type=int, default=10, help='Injection rate step for sweep mode.',  metavar='' )
     np.add_argument(       '--sweep-thresh', type=float, default=100.0, help='Threshold for average latency in sweep mode.',  metavar='' )
@@ -98,7 +100,8 @@ Available topologies:
     # TODO: Sweep, elapsed time
 
     if not opts.sweep:
-      result = net_simulate( topo, opts )
+      sim_func = net_simulate if not opts.cl else net_simulate_cl
+      result   = sim_func( topo, opts )
 
       # Report stats
       print()
