@@ -5,7 +5,7 @@ GrantHoldArbiter.py
 A round-robin arbiter with grant-hold circuit.
 
 Author : Yanghui Ou
-  Date : Jan 22, 2020
+  Date : Jan 22, 2020; Dec 5, 2026
 '''
 from pymtl3 import *
 from pymtl3.stdlib.basic_rtl import RoundRobinArbiterEn
@@ -16,7 +16,7 @@ class GrantHoldArbiter( Component ):
   def construct( s, nreqs ):
 
     # Interface
-    s.reqs   = InPort ( nreqs ) 
+    s.reqs   = InPort ( nreqs )
     s.grants = OutPort( nreqs )
     s.hold   = InPort ()
     s.en     = InPort ()
@@ -32,7 +32,10 @@ class GrantHoldArbiter( Component ):
 
     @update_ff
     def up_last_r():
-      s.last_r <<= s.grants
+      if s.reset:
+        s.last_r <<= 0
+      else:
+        s.last_r <<= s.grants
 
   def line_trace( s ):
     hold = 'h' if s.hold else ' '

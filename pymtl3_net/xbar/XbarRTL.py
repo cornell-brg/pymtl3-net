@@ -5,7 +5,7 @@ XbarRTL.py
 A crossbar that supports single-flit packet.
 
 Author : Yanghui Ou
-  Date : Apr 16, 2020
+  Date : Apr 16, 2020; Dec 5, 2026
 '''
 from pymtl3 import *
 from pymtl3.stdlib.stream.ifcs import RecvIfcRTL, SendIfcRTL
@@ -49,8 +49,14 @@ class XbarRTL( Component ):
     s.route_units  = [ RouteUnitType( PacketType, s.num_outports )
                        for i in range( s.num_inports ) ]
 
-    s.switch_units = [ SwitchUnitType( PacketType, s.num_inports )
-                       for _ in range( s.num_outports ) ]
+    if num_inports == 1:
+      s.switch_units = [
+        SwitchUnitNullRTL( PacketType, s.num_inports, has_hold=False )
+        for _ in range( s.num_outports )
+      ]
+    else:
+      s.switch_units = [ SwitchUnitType( PacketType, s.num_inports )
+                         for _ in range( s.num_outports ) ]
 
     s.output_units = [ OutputUnitType( PacketType )
                        for _ in range( s.num_outports ) ]
