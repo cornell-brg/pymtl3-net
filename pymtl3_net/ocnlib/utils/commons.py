@@ -5,44 +5,35 @@ commons.py
 Common utility functions.
 
 Author : Yanghui Ou
-  Date : Feb 9, 2020
+  Date : Feb 9, 2020; Dec 5, 2026
 '''
-from functools import reduce
 from pymtl3 import *
-from pymtl3.passes.backends.verilog import *
-from pymtl3.datatypes.bitstructs import(
-  is_bitstruct_class,
-  is_bitstruct_inst,
-  _FIELDS as bitstruct_fields,
+from pymtl3.datatypes import is_bitstruct_class, is_bitstruct_inst
+from pymtl3.stdlib.test_utils.test_helpers import (
+  config_model_with_cmdline_opts,
+  finalize_verilator,
 )
 
 #-------------------------------------------------------------------------
-# get_plen_type
-#-------------------------------------------------------------------------
-# Returns the type of feild payload length from the header format.
-# FIXME: hacky.
-
-def get_plen_type( cls, plen_field_name='plen' ):
-  assert is_bitstruct_class( cls )
-  fields_dict = getattr( cls, bitstruct_fields )
-
-  if not plen_field_name in fields_dict:
-    raise AssertionError( f'{cls.__qualname__} does not have field {plen_field_name}!' )
-
-  return fields_dict[ plen_field_name ]
-
-#-------------------------------------------------------------------------
-# get_field_type:
+# get_field_type
 #-------------------------------------------------------------------------
 
 def get_field_type( cls, field_name ):
   assert is_bitstruct_class( cls )
-  fields_dict = getattr( cls, bitstruct_fields )
+  try:
+    return cls.get_field_type( field_name )
+  except AttributeError:
+    raise AssertionError(
+      f'{cls.__qualname__} does not have field {field_name}!'
+    )
 
-  if not field_name in fields_dict:
-    raise AssertionError( f'{cls.__qualname__} does not have field {field_name}!' )
+#-------------------------------------------------------------------------
+# get_plen_type
+#-------------------------------------------------------------------------
+# Returns the type of payload length field from the header format.
 
-  return fields_dict[ field_name ]
+def get_plen_type( cls, plen_field_name='plen' ):
+  return get_field_type( cls, plen_field_name )
 
 #-------------------------------------------------------------------------
 # has_field
@@ -50,8 +41,11 @@ def get_field_type( cls, field_name ):
 
 def has_field( cls, field_name ):
   assert is_bitstruct_class( cls )
-  fields_dict = getattr( cls, bitstruct_fields )
-  return field_name in fields_dict
+  try:
+    cls.get_field_type( field_name )
+    return True
+  except AttributeError:
+    return False
 
 #-------------------------------------------------------------------------
 # bitstruct_to_slice_h
@@ -66,8 +60,7 @@ def _bitstruct_to_slices_h( cls, slices ):
 
   else:
     assert is_bitstruct_class( cls )
-    fields_dict = getattr( cls, bitstruct_fields )
-    fields_lst  = list( fields_dict.items() )
+    fields_lst = list( cls.__bitstruct_fields__.items() )
     # Use reverse instead of [::-1] because it is faster
     fields_lst.reverse()
     for _, ftype in fields_lst:
@@ -86,50 +79,66 @@ def bitstruct_to_slices( cls ):
 #-------------------------------------------------------------------------
 # run_sim
 #-------------------------------------------------------------------------
-# A generic run_sim function
+# A generic run_sim function delegating model configuration and teardown
+# to pymtl3.stdlib.test_utils while maintaining full backward
+# compatibility with existing callers (including partial cmdline_opts
+# dicts and custom dut_name / max_cycles).
 
 def run_sim(
-    th,
-    cmdline_opts={'dump_vcd':False, 'test_verilog':'', 'dump_vtb':False},
-    max_cycles=1000,
-    line_trace=True,
-    dut_name='dut' ):
+  th,
+  cmdline_opts = None,
+  max_cycles   = 1000,
+  line_trace   = True,
+  dut_name     = 'dut',
+):
 
-  th.elaborate()
+  opts = {
+    'dump_textwave'      : False,
+    'dump_vcd'           : '',
+    'test_verilog'       : '',
+    'test_yosys_verilog' : '',
+    'dump_vtb'           : '',
+    'max_cycles'         : None,
+  }
+  if cmdline_opts:
+    opts.update( cmdline_opts )
 
-  translation = bool(cmdline_opts['test_verilog'])
-  vl_trace    = bool(cmdline_opts['dump_vcd'])
-  xinit       = cmdline_opts['test_verilog']
-  dump_vtb    = cmdline_opts['dump_vtb']
+  # Normalize bool dump_vcd / dump_vtb values to strings expected by
+  # pymtl3's config_model_with_cmdline_opts.
+  if opts['dump_vcd'] is True:
+    opts['dump_vcd'] = th.__class__.__name__
+  elif not opts['dump_vcd']:
+    opts['dump_vcd'] = ''
 
-  if translation and dump_vtb:
-    th.apply( VerilogPlaceholderPass() )
+  if opts['dump_vtb'] is True:
+    opts['dump_vtb'] = th.__class__.__name__
+  elif not opts['dump_vtb']:
+    opts['dump_vtb'] = ''
 
-  if translation:
-    from pymtl3.passes.backends.verilog import VerilogTranslationImportPass
+  eff_max_cycles = ( opts['max_cycles'] if opts['max_cycles'] is not None
+                     else max_cycles )
+  translation    = ( bool( opts['test_verilog'] ) or
+                     bool( opts['test_yosys_verilog'] ) )
+  duts           = [ dut_name ] if ( translation and dut_name ) else []
 
-    dut = getattr( th, dut_name )
-    dut.set_metadata( VerilogTranslationImportPass.enable, True )
-    dut.set_metadata( VerilogVerilatorImportPass.vl_xinit, xinit )
-    dut.set_metadata( VerilogVerilatorImportPass.vl_trace, vl_trace )
+  th = config_model_with_cmdline_opts( th, opts, duts )
 
-    th = VerilogTranslationImportPass()( th )
-    th.elaborate()
+  try:
+    th.apply( DefaultPassGroup( linetrace=line_trace ) )
+    th.sim_reset()
 
-  if translation and dump_vtb:
-    getattr( th, dut_name ).set_metadata( VerilogTBGenPass.case_name, dump_vtb )
-    th.apply( VerilogTBGenPass() )
+    # Run simulation
+    while not th.done() and th.sim_cycle_count() < eff_max_cycles:
+      th.sim_tick()
 
-  th.apply( DefaultPassGroup(linetrace=line_trace) )
-  th.sim_reset()
+    # Check timeout
+    assert th.sim_cycle_count() < eff_max_cycles
 
-  # Run simulation
-  while not th.done() and th.sim_cycle_count() < max_cycles:
+    th.sim_tick()
+    th.sim_tick()
     th.sim_tick()
 
-  # Check timeout
-  assert th.sim_cycle_count() < max_cycles
-
-  th.sim_tick()
-  th.sim_tick()
-  th.sim_tick()
+  finally:
+    if opts['dump_textwave']:
+      th.print_textwave()
+    finalize_verilator( th )
