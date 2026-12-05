@@ -5,50 +5,62 @@ OutputUnitRTL.py
 RTL implementation of OutputUnit with val/rdy stream interface.
 
 Author : Yanghui Ou, Cheng Tan
-  Date : Feb 28, 2019
+  Date : Feb 28, 2019; Dec 5, 2026
 """
 from pymtl3 import *
 from pymtl3.stdlib.stream.ifcs import RecvIfcRTL, SendIfcRTL
 from pymtl3.stdlib.stream.queues import NormalQueueRTL
 
-
 class OutputUnitRTL( Component ):
-  def construct( s, PacketType, QueueType=None ):
+  def construct( s, PacketType, QueueType=None, data_gating=False ):
 
     # Local parameter
-    # gating_out = PacketType()
-    # TODO: add data gating support
+    gating_out = PacketType()
 
     # Interface
     s.recv = RecvIfcRTL( PacketType )
     s.send = SendIfcRTL( PacketType )
 
-    s.QueueType = QueueType
+    s.QueueType   = QueueType
+    s.data_gating = data_gating
 
     #---------------------------------------------------------------------
-    # If no queue type is assigned
+    # If a queue type is assigned
     #---------------------------------------------------------------------
 
-    if s.QueueType != None:
+    if s.QueueType is not None:
 
       # Component
       s.queue = QueueType( PacketType )
 
       # Connections
-      s.recv       //= s.queue.recv
-      s.queue.send //= s.send
+      s.recv //= s.queue.recv
+      if data_gating:
+        s.send.val       //= s.queue.send.val
+        s.queue.send.rdy //= s.send.rdy
+
+        @update
+        def up_gate_msg():
+          s.send.msg @= s.queue.send.msg if s.send.val else gating_out
+      else:
+        s.queue.send //= s.send
 
     #---------------------------------------------------------------------
-    # No ouput queue
+    # No output queue
     #---------------------------------------------------------------------
 
     else:
 
-      s.send //= s.recv
+      if data_gating:
+        s.send.val //= s.recv.val
+        s.recv.rdy //= s.send.rdy
+        s.send.msg //= lambda: s.recv.msg if s.send.val else gating_out
+      else:
+        s.send //= s.recv
 
   def line_trace( s ):
-    if s.QueueType != None:
+    if s.QueueType is not None:
       return "{}({}){}".format( s.recv, s.queue.count, s.send )
     else:
-      return "{}(0){}".format( s.recv, s.send)
+      return "{}(0){}".format( s.recv, s.send )
 
