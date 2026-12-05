@@ -5,11 +5,15 @@ XbarRouteUnitMflitRTL_test.py
 Unit tests for the multi-flit xbar route unit.
 
 Author : Yanghui Ou
-  Date : Feb 19, 2020
+  Date : Feb 19, 2020; Dec 5, 2026
 '''
 import pytest
 from pymtl3 import *
-from pymtl3.stdlib.test_utils import mk_test_case_table
+from pymtl3.stdlib.test_utils import (
+  config_model_with_cmdline_opts,
+  mk_test_case_table,
+)
+from pymtl3.stdlib.test_utils.test_helpers import finalize_verilator
 from pymtl3_net.ocnlib.utils import run_sim
 from pymtl3_net.ocnlib.test.test_srcs import MflitPacketSourceRTL as TestSource
 from pymtl3_net.ocnlib.test.test_sinks import MflitPacketSinkRTL as TestSink
@@ -78,16 +82,16 @@ def mk_pkt( src, dst, payload=[], opaque=0 ):
   flits  = [ header.to_bits() ] + payload
   return Packet( TestHeader, flits )
 
-#--------------------------------------------------------------------------
+#-------------------------------------------------------------------------
 # test case: 1 pkt
-#--------------------------------------------------------------------------
+#-------------------------------------------------------------------------
 
 def one_pkt( num_outports ):
   return [ mk_pkt( 0, num_outports-1, [ 0x8badf00d, 0xfaceb00c ] ) ]
 
-#--------------------------------------------------------------------------
+#-------------------------------------------------------------------------
 # test case: 1 pkt to each
-#--------------------------------------------------------------------------
+#-------------------------------------------------------------------------
 
 def two_pkt_each( num_outports ):
   pkts = []
@@ -100,9 +104,9 @@ def two_pkt_each( num_outports ):
 
   return pkts
 
-#--------------------------------------------------------------------------
+#-------------------------------------------------------------------------
 # test case table
-#--------------------------------------------------------------------------
+#-------------------------------------------------------------------------
 
 test_cases = [
   (                      'msg_func      n_outs init flit_intv pkt_intv' ),
@@ -112,15 +116,15 @@ test_cases = [
   [ '2pkt_each_4_delay',  two_pkt_each, 4,     4,   4,        0         ],
   [ '2pkt_each_6',        two_pkt_each, 6,     0,   0,        0         ],
   [ '2pkt_each_6_delay',  two_pkt_each, 6,     3,   6,        9         ],
-  [ '2pkt_each_8',        two_pkt_each, 4,     0,   0,        0         ],
-  [ '2pkt_each_8_delay',  two_pkt_each, 4,     8,   4,        9         ],
+  [ '2pkt_each_8',        two_pkt_each, 8,     0,   0,        0         ],
+  [ '2pkt_each_8_delay',  two_pkt_each, 8,     8,   4,        9         ],
 ]
 
 test_case_table = mk_test_case_table( test_cases )
 
-#--------------------------------------------------------------------------
+#-------------------------------------------------------------------------
 # test driver
-#--------------------------------------------------------------------------
+#-------------------------------------------------------------------------
 
 @pytest.mark.parametrize( **test_case_table )
 def test_xbar_route( test_params, cmdline_opts ):
@@ -133,3 +137,88 @@ def test_xbar_route( test_params, cmdline_opts ):
   )
 
   run_sim( th, cmdline_opts )
+
+#-------------------------------------------------------------------------
+# Custom plen_field_name, hold, bubble, and reset test
+#-------------------------------------------------------------------------
+
+@bitstruct
+class CustomPlenHeader:
+  src    : Bits8
+  dst    : Bits8
+  opaque : Bits8
+  length : Bits8
+
+def test_custom_plen_field_and_hold( cmdline_opts ):
+  dut = XbarRouteUnitMflitRTL( CustomPlenHeader, num_outports=6,
+                               plen_field_name='length' )
+  dut = config_model_with_cmdline_opts( dut, cmdline_opts, [] )
+  try:
+    dut.apply( DefaultPassGroup( linetrace=True ) )
+    dut.sim_reset()
+
+    for i in range(6):
+      dut.send[i].rdy @= 1
+
+    # After reset, out_dir_r must be 0 (in-bounds for --test-verilog=ones)
+    dut.recv.val @= 0
+    dut.recv.msg @= 0
+    dut.sim_eval_combinational()
+    assert dut.recv.rdy == 1
+    assert [ int(dut.send[i].val) for i in range(6) ] == [ 0 ] * 6
+    assert [ int(dut.hold[i])     for i in range(6) ] == [ 0 ] * 6
+    dut.sim_tick()
+
+    # Header flit targeting port 5 with length=2 body flits
+    hdr = CustomPlenHeader( 0, 5, 0xaa, 2 ).to_bits()
+    dut.recv.val @= 1
+    dut.recv.msg @= hdr
+    dut.sim_eval_combinational()
+    assert dut.recv.rdy == 1
+    assert [ int(dut.send[i].val) for i in range(6) ] == [ 0, 0, 0, 0, 0, 1 ]
+    assert [ int(dut.hold[i])     for i in range(6) ] == [ 0, 0, 0, 0, 0, 0 ]
+    dut.sim_tick()
+
+    # Bubble before body flit 0: hold[5] stays asserted
+    dut.recv.val @= 0
+    dut.recv.msg @= 0
+    dut.sim_eval_combinational()
+    assert [ int(dut.send[i].val) for i in range(6) ] == [ 0, 0, 0, 0, 0, 0 ]
+    assert [ int(dut.hold[i])     for i in range(6) ] == [ 0, 0, 0, 0, 0, 1 ]
+    dut.sim_tick()
+
+    # Body flit 0 stalled by send[5].rdy == 0
+    dut.recv.val    @= 1
+    dut.recv.msg    @= 0x11111111
+    dut.send[5].rdy @= 0
+    dut.sim_eval_combinational()
+    assert dut.recv.rdy == 0
+    assert dut.send[5].val == 1
+    assert dut.hold[5] == 1
+    dut.sim_tick()
+
+    # Body flit 0 transfers
+    dut.send[5].rdy @= 1
+    dut.sim_eval_combinational()
+    assert dut.recv.rdy == 1
+    assert dut.send[5].val == 1
+    assert dut.send[5].msg == 0x11111111
+    assert dut.hold[5] == 1
+    dut.sim_tick()
+
+    # Body flit 1 (last body flit) transfers
+    dut.recv.msg @= 0x22222222
+    dut.sim_eval_combinational()
+    assert dut.recv.rdy == 1
+    assert dut.send[5].val == 1
+    assert dut.send[5].msg == 0x22222222
+    assert dut.hold[5] == 1
+    dut.sim_tick()
+
+    # Back to STATE_HEADER: hold[5] cleared
+    dut.recv.val @= 0
+    dut.sim_eval_combinational()
+    assert [ int(dut.hold[i]) for i in range(6) ] == [ 0 ] * 6
+    dut.sim_tick()
+  finally:
+    finalize_verilator( dut )

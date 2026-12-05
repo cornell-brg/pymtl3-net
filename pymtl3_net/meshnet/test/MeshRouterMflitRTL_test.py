@@ -5,7 +5,7 @@ MeshRouterMflitRTL_test.py
 Test cases for mesh router that supports multi-flit packet.
 
 Author : Yanghui Ou
-  Date : Feb 13, 2020
+  Date : Feb 13, 2020; Dec 5, 2026
 '''
 import pytest
 from pymtl3 import *
@@ -169,3 +169,48 @@ def test_mflit_mesh_router( test_params, cmdline_opts ):
                     test_params.pos_x, test_params.pos_y,
                     src_pkts, dst_pkts )
   run_sim( th, cmdline_opts )
+
+#-------------------------------------------------------------------------
+# test_custom_plen_field_name
+#-------------------------------------------------------------------------
+
+@bitstruct
+class CustomLenHeader:
+  opaque : Bits12
+  src_x  : Bits4
+  src_y  : Bits4
+  dst_x  : Bits4
+  dst_y  : Bits4
+  length : Bits4
+
+def test_custom_plen_field_name( cmdline_opts ):
+  from pymtl3.stdlib.stream import SourceRTL, SinkRTL
+
+  class CustomHarness( Component ):
+
+    def construct( s, pos_x, pos_y, src_flits, sink_flits ):
+      s.src  = [ SourceRTL( Bits32, src_flits[i] )  for i in range(5) ]
+      s.dut  = MeshRouterMflitRTL( CustomLenHeader, TestPosition,
+                                   plen_field_name='length' )
+      s.sink = [ SinkRTL( Bits32, sink_flits[i] )   for i in range(5) ]
+
+      for i in range(5):
+        s.src[i].send //= s.dut.recv[i]
+        s.dut.send[i] //= s.sink[i].recv
+
+      s.dut.pos //= TestPosition( pos_x, pos_y )
+
+    def done( s ):
+      return all( m.done() for m in s.src ) and all( m.done() for m in s.sink )
+
+    def line_trace( s ):
+      return s.dut.line_trace()
+
+  # Packet from SELF (1,1) -> (2,1) (EAST) with 2 body flits
+  hdr        = CustomLenHeader( 0, 1, 1, 2, 1, 2 ).to_bits()
+  flits      = [ hdr, b32(0xdeadbeef), b32(0xcafebabe) ]
+  src_flits  = [ [], [], [], [], flits ]
+  sink_flits = [ [], [], [], flits, [] ]
+
+  th = CustomHarness( 1, 1, src_flits, sink_flits )
+  run_sim( th, cmdline_opts, max_cycles=50 )

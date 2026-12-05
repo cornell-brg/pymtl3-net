@@ -1,11 +1,11 @@
 '''
 ==========================================================================
-MeshRouterMflitRTL
+MeshRouterMflitRTL.py
 ==========================================================================
 Mesh router that supports multi-flit packet.
 
 Author : Yanghui Ou
-  Date : Feb 13, 2020
+  Date : Feb 13, 2020; Dec 5, 2026
 '''
 from pymtl3 import *
 from pymtl3.stdlib.stream.ifcs import RecvIfcRTL, SendIfcRTL
@@ -28,16 +28,19 @@ class MeshRouterMflitRTL( Component ):
   def construct( s,
     Header,
     PositionType,
-    InputUnitType  = InputUnitRTL,
-    RouteUnitType  = MeshRouteUnitRTLMflitXY,
-    SwitchUnitType = SwitchUnitGrantHoldRTL,
-    OutputUnitType = OutputUnitRTL,
+    InputUnitType   = InputUnitRTL,
+    RouteUnitType   = MeshRouteUnitRTLMflitXY,
+    SwitchUnitType  = SwitchUnitGrantHoldRTL,
+    OutputUnitType  = OutputUnitRTL,
+    num_inports     = 5,
+    num_outports    = 5,
+    plen_field_name = 'plen',
   ):
 
     # Local parameter
 
-    s.num_inports  = 5
-    s.num_outports = 5
+    s.num_inports  = num_inports
+    s.num_outports = num_outports
     s.PhitType     = mk_bits( Header.nbits )
 
     # Interface
@@ -51,8 +54,13 @@ class MeshRouterMflitRTL( Component ):
     s.input_units  = [ InputUnitType( s.PhitType )
                        for _ in range( s.num_inports ) ]
 
-    s.route_units  = [ RouteUnitType( Header, PositionType )
-                       for i in range( s.num_inports ) ]
+    if plen_field_name != 'plen':
+      s.route_units = [ RouteUnitType( Header, PositionType,
+                                       plen_field_name=plen_field_name )
+                        for _ in range( s.num_inports ) ]
+    else:
+      s.route_units = [ RouteUnitType( Header, PositionType )
+                        for _ in range( s.num_inports ) ]
 
     s.switch_units = [ SwitchUnitType( s.PhitType, s.num_inports )
                        for _ in range( s.num_outports ) ]
