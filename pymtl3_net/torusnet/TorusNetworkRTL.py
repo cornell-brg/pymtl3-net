@@ -3,8 +3,8 @@
 #=========================================================================
 # Torus network implementation.
 #
-# Author : Cheng Tan
-#   Date : Mar 10, 2019
+# Author : Cheng Tan, Yanghui Ou
+#   Date : Mar 10, 2019; Dec 5, 2026
 
 from pymtl3_net.channel.ChannelRTL import ChannelRTL
 from pymtl3_net.ocnlib.ifcs.CreditIfc import (CreditRecvRTL2SendRTL,
@@ -51,7 +51,7 @@ class TorusNetworkRTL( Component ):
 
     chl_id  = 0
     for i in range (s.num_routers):
-      s_idx = (i-nrows+s.num_routers) % s.num_routers
+      s_idx = ( i - ncols + s.num_routers ) % s.num_routers
       s.routers[i].send[SOUTH] //= s.routers[s_idx].recv[NORTH]
       s.routers[i].send[NORTH] //=\
         s.routers[(i+ncols+s.num_routers)%s.num_routers].recv[SOUTH]

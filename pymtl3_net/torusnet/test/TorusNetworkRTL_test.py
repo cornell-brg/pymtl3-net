@@ -4,7 +4,7 @@
 # Test for TorusNetworkRTL
 #
 # Author : Yanghui Ou, Cheng Tan
-#   Date : July 1, 2019
+#   Date : July 1, 2019; Dec 5, 2026
 
 import os
 import pytest
@@ -104,6 +104,46 @@ class TorusNetwork_Tests:
     dst_pkts = torusnet_fl( ncols, nrows, src_pkts )
     th = TestHarness( Pkt, ncols, nrows, src_pkts, dst_pkts )
     run_sim( th, cmdline_opts )
+
+  def test_simple_2x4( s, cmdline_opts ):
+    ncols = 2
+    nrows = 4
+
+    Pkt = mk_mesh_pkt( ncols, nrows, vc=2 )
+
+    # Single-hop packets exercising SOUTH/NORTH wraparound and
+    # non-wraparound on a rectangular 2x4 torus (1-hop < 10 cycles).
+
+    src_pkts = mk_src_pkts( ncols, nrows, [
+      #    src_x  y  dst_x  y   opq vc payload
+      Pkt(     0, 0,     0, 3,  0,  0, 0xfaceb00c ),
+      Pkt(     1, 3,     1, 0,  0,  0, 0xdeadface ),
+      Pkt(     1, 2,     1, 1,  0,  0, 0xdeadbabe ),
+      Pkt(     0, 1,     0, 2,  0,  0, 0xcafebabe ),
+    ])
+    dst_pkts = torusnet_fl( ncols, nrows, src_pkts )
+    th       = TestHarness( Pkt, ncols, nrows, src_pkts, dst_pkts )
+    run_sim( th, cmdline_opts, max_cycles=10 )
+
+  def test_simple_4x2( s, cmdline_opts ):
+    ncols = 4
+    nrows = 2
+
+    Pkt = mk_mesh_pkt( ncols, nrows, vc=2 )
+
+    # Single-hop packets exercising SOUTH/EAST/WEST wraparound and
+    # non-wraparound on a rectangular 4x2 torus (1-hop < 10 cycles).
+
+    src_pkts = mk_src_pkts( ncols, nrows, [
+      #    src_x  y  dst_x  y   opq vc payload
+      Pkt(     0, 0,     0, 1,  0,  0, 0xfaceb00c ),
+      Pkt(     1, 1,     1, 0,  0,  0, 0xdeadface ),
+      Pkt(     3, 0,     0, 0,  0,  0, 0xdeadbabe ),
+      Pkt(     0, 1,     3, 1,  0,  0, 0xcafebabe ),
+    ])
+    dst_pkts = torusnet_fl( ncols, nrows, src_pkts )
+    th       = TestHarness( Pkt, ncols, nrows, src_pkts, dst_pkts )
+    run_sim( th, cmdline_opts, max_cycles=10 )
 
   def test_simple_3x3( s, cmdline_opts ):
     ncols = 3
