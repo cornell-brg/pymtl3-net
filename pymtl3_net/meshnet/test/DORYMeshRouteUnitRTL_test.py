@@ -1,19 +1,21 @@
 #=========================================================================
-# DORYRouteUnitRTL_test.py
+# DORYMeshRouteUnitRTL_test.py
 #=========================================================================
-# Test for DORYRouteUnitRTL
+# Tests for DORYMeshRouteUnitRTL and DORXMeshRouteUnitRTL.
 #
 # Author : Yanghui Ou, Cheng Tan
-#   Date : Mar 25, 2019
+#   Date : Mar 25, 2019; Dec 5, 2026
+
+import pytest
 
 from pymtl3 import *
-from pymtl3.stdlib.test_utils import TestVectorSimulator
-from pymtl3.stdlib.test_utils.test_sinks import TestSinkRTL
-from pymtl3.stdlib.test_utils.test_srcs import TestSrcRTL
+from pymtl3.stdlib.stream import SourceRTL, SinkRTL
 
 from pymtl3_net.ocnlib.ifcs.packets import mk_mesh_pkt
 from pymtl3_net.ocnlib.ifcs.positions import mk_mesh_pos
 from pymtl3_net.ocnlib.utils import run_sim
+from pymtl3_net.meshnet.directions import *
+from pymtl3_net.meshnet.DORXMeshRouteUnitRTL import DORXMeshRouteUnitRTL
 from pymtl3_net.meshnet.DORYMeshRouteUnitRTL import DORYMeshRouteUnitRTL
 
 #-------------------------------------------------------------------------
@@ -22,68 +24,99 @@ from pymtl3_net.meshnet.DORYMeshRouteUnitRTL import DORYMeshRouteUnitRTL
 
 class TestHarness( Component ):
 
-  def construct( s, MsgType, src_msgs, sink_msgs, src_initial,
-                 src_interval, sink_initial, sink_interval,
-                 arrival_time=None ):
+  def construct( s, RouteUnitType, MsgType, pos_x, pos_y,
+                 src_msgs, sink_msgs,
+                 src_initial=0, src_interval=0,
+                 sink_initial=0, sink_interval=0 ):
 
-    ncols = 4
-    nrows = 4
+    ncols  = 4
+    nrows  = 4
+    nports = 5
 
-    MeshPos = mk_mesh_pos( ncols, nrows )
-    s.dut = DORYMeshRouteUnitRTL( MsgType, MeshPos )
-    s.dut.pos = MeshPos( 1, 1 )
+    MeshPos   = mk_mesh_pos( ncols, nrows )
+    s.dut     = RouteUnitType( MsgType, MeshPos, nports )
+    s.dut.pos //= MeshPos( pos_x, pos_y )
 
-    s.src   = TestSrcRTL   ( MsgType, src_msgs,  src_initial,  src_interval  )
-    s.sinks = [ TestSinkRTL  ( MsgType, sink_msgs[i], sink_initial, sink_interval, arrival_time[i] )
-                for i in range ( s.dut.num_outports ) ]
+    s.src   = SourceRTL( MsgType, src_msgs, src_initial, src_interval )
+    s.sinks = [ SinkRTL( MsgType, sink_msgs[i], sink_initial, sink_interval )
+                for i in range( nports ) ]
 
-    # Connections
-    s.src.send.msg //= s.dut.get.ret
-
-    for i in range ( s.dut.num_outports ):
-      s.dut.give[i].ret //= s.sinks[i].recv.msg
-
-    @update
-    def up_give_en():
-      for i in range (s.dut.num_outports):
-        both_rdy = s.dut.give[i].rdy & s.sinks[i].recv.rdy
-        s.dut.give[i].en @= both_rdy
-        s.sinks[i].recv.en @= both_rdy
-
-    # FIXME: connect send to get
-    # s.connect( s.src.send.rdy, Bits1( 1 )    )
-    # s.connect( s.dut.get.rdy,  s.src.send.en )
+    s.src.send //= s.dut.recv
+    for i in range( nports ):
+      s.dut.send[i] //= s.sinks[i].recv
 
   def done( s ):
-    sinks_done = 1
-    for i in range( s.dut.num_outports ):
-      if s.sinks[i].done() == 0:
-        sinks_done = 0
-    return s.src.done() and sinks_done
+    return s.src.done() and all( sink.done() for sink in s.sinks )
 
   def line_trace( s ):
     return s.src.line_trace() + "-> | " + s.dut.line_trace() + \
-                               " | -> " + s.sinks[0].line_trace()
+                               " | -> " + "|".join( x.line_trace() for x in s.sinks )
 
 #-------------------------------------------------------------------------
 # Test cases
 #-------------------------------------------------------------------------
+# Router positioned at (1, 1) in a 4x4 mesh.
+# Includes both axis-aligned and diagonal destinations so DORX (X-first)
+# and DORY (Y-first) produce distinct expected output ports.
 
-#               x,y,pl,dir
-test_msgs   = [(0,0,101,0), (0,2,102,1), (0,1,103,2), (2,1,104,3),
-               (1,1,105,4), (1,1,106,4)]
-result_msgs = [ [], [], [], [], [] ]
+@pytest.mark.parametrize( 'src_delay, sink_delay', [
+  ( 0, 0 ),
+  ( 2, 0 ),
+  ( 0, 3 ),
+  ( 1, 2 ),
+])
+def test_dory_route_unit( src_delay, sink_delay, cmdline_opts ):
+  PacketType = mk_mesh_pkt( 4, 4 )
+  # (dst_x, dst_y, payload, expected_dir_y_first)
+  cases = [
+    ( 0, 0, 101, SOUTH ), # dy < 0 -> SOUTH first
+    ( 0, 2, 102, NORTH ), # dy > 0 -> NORTH first
+    ( 2, 2, 103, NORTH ), # dy > 0 -> NORTH first
+    ( 2, 0, 104, SOUTH ), # dy < 0 -> SOUTH first
+    ( 0, 1, 105, WEST  ), # dy == 0, dx < 0 -> WEST
+    ( 2, 1, 106, EAST  ), # dy == 0, dx > 0 -> EAST
+    ( 1, 1, 107, SELF  ), # SELF
+    ( 1, 1, 108, SELF  ), # back-to-back SELF
+  ]
+  src_pkts  = []
+  sink_pkts = [ [] for _ in range(5) ]
+  for dst_x, dst_y, payload, out_dir in cases:
+    pkt = PacketType( 0, 0, dst_x, dst_y, 1, payload )
+    src_pkts.append( pkt )
+    sink_pkts[ out_dir ].append( pkt )
 
-arrival_time = [ [1], [2], [3], [4], [5,6] ]
+  th = TestHarness( DORYMeshRouteUnitRTL, PacketType, 1, 1,
+                    src_pkts, sink_pkts,
+                    src_interval=src_delay, sink_interval=sink_delay )
+  run_sim( th, cmdline_opts, max_cycles=100 )
 
-# def test_normal_simple():
-#
-#   src_packets = []
-#   for ( dst_x, dst_y, payload, dir_out ) in test_msgs:
-#     pkt = mk_pkt (0, 0, dst_x, dst_y, 1, payload)
-#     src_packets.append( pkt )
-#     result_msgs[dir_out].append ( pkt )
-#
-#   th = TestHarness( Packet, src_packets, result_msgs, 0, 0, 0, 0,
-#                     arrival_time )
-#   run_sim( th )
+@pytest.mark.parametrize( 'src_delay, sink_delay', [
+  ( 0, 0 ),
+  ( 2, 0 ),
+  ( 0, 3 ),
+  ( 1, 2 ),
+])
+def test_dorx_route_unit( src_delay, sink_delay, cmdline_opts ):
+  PacketType = mk_mesh_pkt( 4, 4 )
+  # (dst_x, dst_y, payload, expected_dir_x_first)
+  cases = [
+    ( 0, 0, 201, WEST  ), # dx < 0 -> WEST first
+    ( 0, 2, 202, WEST  ), # dx < 0 -> WEST first
+    ( 2, 2, 203, EAST  ), # dx > 0 -> EAST first
+    ( 2, 0, 204, EAST  ), # dx > 0 -> EAST first
+    ( 1, 0, 205, SOUTH ), # dx == 0, dy < 0 -> SOUTH
+    ( 1, 2, 206, NORTH ), # dx == 0, dy > 0 -> NORTH
+    ( 1, 1, 207, SELF  ), # SELF
+    ( 1, 1, 208, SELF  ), # back-to-back SELF
+  ]
+  src_pkts  = []
+  sink_pkts = [ [] for _ in range(5) ]
+  for dst_x, dst_y, payload, out_dir in cases:
+    pkt = PacketType( 0, 0, dst_x, dst_y, 1, payload )
+    src_pkts.append( pkt )
+    sink_pkts[ out_dir ].append( pkt )
+
+  th = TestHarness( DORXMeshRouteUnitRTL, PacketType, 1, 1,
+                    src_pkts, sink_pkts,
+                    src_interval=src_delay, sink_interval=sink_delay )
+  run_sim( th, cmdline_opts, max_cycles=100 )

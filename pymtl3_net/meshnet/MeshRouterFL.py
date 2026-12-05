@@ -1,11 +1,11 @@
 """
 ==========================================================================
-MeshRouteFL.py
+MeshRouterFL.py
 ==========================================================================
 Functional level implementation of mesh router.
 
 Author : Yanghui Ou
-  Date : July 3, 2019
+  Date : July 3, 2019; Dec 5, 2026
 """
 from pymtl3 import *
 
@@ -48,7 +48,7 @@ class MeshRouterFL:
           if pkt.src_x < s.pos_x:
             src_pkts[WEST].append( pkt )
           else:
-            src_pkts[NORTH].append( pkt )
+            src_pkts[EAST].append( pkt )
         elif pkt.src_y < s.pos_y:
           src_pkts[SOUTH].append( pkt )
         else:
@@ -125,7 +125,7 @@ class MeshRouterMflitFL:
           if header.src_x < s.pos_x:
             src_pkts[ WEST ].append( pkt )
           else:
-            src_pkts[ NORTH ].append( pkt )
+            src_pkts[ EAST ].append( pkt )
         elif header.src_y < s.pos_y:
           src_pkts[ SOUTH ].append( pkt )
         else:
@@ -142,9 +142,9 @@ class MeshRouterMflitFL:
     if s.first_dimension == 'y':
       for pkts in src_pkts:
         for pkt in pkts:
-          header = to_bitstruct( pkt.flits[0], s.Header )
+          header = s.Header.from_bits( pkt.flits[0] )
           dst = (
-            SELF  if header.dst_x == s.pos_x and pkt.dst_y == s.pos_y else
+            SELF  if header.dst_x == s.pos_x and header.dst_y == s.pos_y else
             NORTH if header.dst_y > s.pos_y else
             SOUTH if header.dst_y < s.pos_y else
             EAST  if header.dst_x > s.pos_x else
