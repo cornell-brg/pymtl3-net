@@ -1,10 +1,10 @@
 #=========================================================================
-# InputUnitRTLSourceSink_test.py
+# ChannelRTL_test.py
 #=========================================================================
-# Test for InputUnitRTL using Source and Sink
+# Test for ChannelRTL using Source and Sink
 #
 # Author : Cheng Tan, Yanghui Ou
-#   Date : Feb 23, 2019
+#   Date : Feb 23, 2019; Dec 5, 2026
 
 import pytest
 
@@ -44,12 +44,23 @@ class TestHarness( Component ):
 
 test_msgs = [ b16(4), b16(1), b16(2), b16(3) ]
 
-def test_passthrough():
-  th = TestHarness( Bits16, test_msgs, test_msgs)
-  run_sim( th )
+def test_passthrough( cmdline_opts ):
+  th = TestHarness( Bits16, test_msgs, test_msgs )
+  run_sim( th, cmdline_opts )
 
-def test_normal2_simple():
-  th = TestHarness( Bits16, test_msgs, test_msgs)
-  th.set_param("top.dut.construct", latency=2)
-  run_sim( th )
+def test_normal1_simple( cmdline_opts ):
+  th = TestHarness( Bits16, test_msgs, test_msgs )
+  th.set_param( "top.dut.construct", latency=1 )
+  run_sim( th, cmdline_opts )
+
+def test_normal2_simple( cmdline_opts ):
+  th = TestHarness( Bits16, test_msgs, test_msgs )
+  th.set_param( "top.dut.construct", latency=2 )
+  run_sim( th, cmdline_opts )
+
+def test_normal2_backpressure( cmdline_opts ):
+  th = TestHarness( Bits16, test_msgs, test_msgs )
+  th.set_param( "top.dut.construct", latency=2 )
+  th.set_param( "top.sink.construct", initial_delay=5, interval_delay=2 )
+  run_sim( th, cmdline_opts )
 
