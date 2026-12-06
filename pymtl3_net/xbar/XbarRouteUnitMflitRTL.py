@@ -9,15 +9,14 @@ Route unit for crossbar that supports multi-flit packet.
 It requires no tail flit and that the header flit should have a field that
 indicates the length of the payload in terms of number of flits.
 
-Authour : Yanghui Ou
-   Date : Feb 18, 2020
+Author : Yanghui Ou
+  Date : Feb 18, 2020; Dec 5, 2026
 '''
 from pymtl3 import *
 from pymtl3.stdlib.stream.ifcs import RecvIfcRTL, SendIfcRTL
 
 from pymtl3_net.ocnlib.rtl import Counter
 from pymtl3_net.ocnlib.utils import get_plen_type
-from pymtl3_net.ocnlib.utils.connects import connect_bitstruct
 
 class XbarRouteUnitMflitRTL( Component ):
 
@@ -27,32 +26,38 @@ class XbarRouteUnitMflitRTL( Component ):
 
   def construct( s, HeaderFormat, num_outports=4, plen_field_name='plen' ):
     # Local parameters
+
     s.num_outports = num_outports
     s.HeaderFormat = HeaderFormat
     s.PhitType     = mk_bits( HeaderFormat.nbits )
     dir_nbits      = clog2( num_outports ) if num_outports > 1 else 1
     DirType        = mk_bits( dir_nbits )
-    PLenType       = get_plen_type( HeaderFormat )
+    PLenType       = get_plen_type( HeaderFormat, plen_field_name )
     s.STATE_HEADER = b1(0)
     s.STATE_BODY   = b1(1)
 
     # Interface
+
     s.recv = RecvIfcRTL( s.PhitType )
 
     s.send = [ SendIfcRTL( s.PhitType ) for _ in range( s.num_outports ) ]
     s.hold = [ OutPort( Bits1 ) for _ in range( s.num_outports ) ]
 
     # Components
-    s.header      = Wire( HeaderFormat )
-    s.state       = Wire()
-    s.state_next  = Wire()
-    s.out_dir_r   = Wire( dir_nbits )
-    s.out_dir     = Wire( dir_nbits )
+
+    s.header        = Wire( HeaderFormat )
+    s.plen          = Wire( PLenType )
+    s.state         = Wire()
+    s.state_next    = Wire()
+    s.out_dir_r     = Wire( dir_nbits )
+    s.out_dir       = Wire( dir_nbits )
     s.any_send_xfer = Wire()
 
+    s.plen //= getattr( s.header, plen_field_name )
+
     s.counter = Counter( PLenType )
-    s.counter.incr //= 0
-    s.counter.load_value //= s.header.plen
+    s.counter.incr       //= 0
+    s.counter.load_value //= s.plen
 
     @update
     def up_header():
@@ -70,6 +75,7 @@ class XbarRouteUnitMflitRTL( Component ):
           s.any_send_xfer @= 1
 
     # State transition logic
+
     @update_ff
     def up_state_r():
       if s.reset:
@@ -82,7 +88,7 @@ class XbarRouteUnitMflitRTL( Component ):
       s.state_next @= s.state
       if s.state == s.STATE_HEADER:
         # If the packet has body flits
-        if s.any_send_xfer & ( s.header.plen > 0 ):
+        if s.any_send_xfer & ( s.plen > 0 ):
           s.state_next @= s.STATE_BODY
 
       else: # STATE_BODY
@@ -90,6 +96,7 @@ class XbarRouteUnitMflitRTL( Component ):
           s.state_next @= s.STATE_HEADER
 
     # State output logic
+
     @update
     def up_counter_decr():
       if s.state == s.STATE_HEADER:
@@ -106,6 +113,7 @@ class XbarRouteUnitMflitRTL( Component ):
 
     # Routing logic
     # TODO: Figure out how to encode dest id
+
     @update
     def up_out_dir():
       if ( s.state == s.STATE_HEADER ) & s.recv.val:
@@ -115,7 +123,10 @@ class XbarRouteUnitMflitRTL( Component ):
 
     @update_ff
     def up_out_dir_r():
-      s.out_dir_r <<= s.out_dir
+      if s.reset:
+        s.out_dir_r <<= 0
+      else:
+        s.out_dir_r <<= s.out_dir
 
     @update
     def up_send_val_hold():

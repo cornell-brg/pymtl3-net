@@ -5,7 +5,7 @@ XbarMflitRTL_test.py
 Test cases for the multi-flit xbar.
 
 Author : Yanghui Ou
-  Date : Feb 19, 2020
+  Date : Feb 19, 2020; Dec 5, 2026
 '''
 import os
 import pytest
@@ -169,7 +169,7 @@ test_cases = [
   [ 'product7x3',         product_pkts,    7,   3,    0,   0,     1       ],
   [ 'product8x1',         product_pkts,    8,   1,    0,   0,     0       ],
   [ 'product8x1_delay',   product_pkts,    8,   1,    0,   0,     10      ],
-  [ 'product8x1_delay',   product_pkts,    8,   1,    0,   0,     10      ],
+  [ 'product8x1_flit_delay', product_pkts, 8,   1,    2,   2,     10      ],
   [ 'hotspot4x1',         hotspot_pkts,    4,   1,    0,   0,     0       ],
   [ 'hotspot4x1_delay',   hotspot_pkts,    4,   1,    0,   0,     13      ],
 ]

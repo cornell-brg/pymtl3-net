@@ -9,14 +9,13 @@ Route unit for mesh that uses XY-routing and supports multi-flit packet.
 It requires no tail flit and that the header flit should have a field that
 indicates the length of the payload in terms of number of flits.
 
-Authour : Yanghui Ou
-   Date : Feb 9, 2020
+Author : Yanghui Ou
+  Date : Feb 9, 2020; Dec 5, 2026
 '''
 from pymtl3 import *
 from pymtl3.stdlib.stream.ifcs import RecvIfcRTL, SendIfcRTL
 from pymtl3_net.ocnlib.rtl import Counter
 from pymtl3_net.ocnlib.utils import get_plen_type
-from pymtl3_net.ocnlib.utils.connects import connect_bitstruct
 from .directions import *
 
 class MeshRouteUnitRTLMflitXY( Component ):
@@ -27,15 +26,17 @@ class MeshRouteUnitRTLMflitXY( Component ):
 
   def construct( s, HeaderFormat, PositionType, plen_field_name='plen' ):
     # Local parameters
+
     s.num_outports = 5
     s.HeaderFormat = HeaderFormat
     s.PhitType     = mk_bits( HeaderFormat.nbits )
     s.STATE_HEADER = b1(0)
     s.STATE_BODY   = b1(1)
 
-    PLenType = get_plen_type( HeaderFormat )
+    PLenType = get_plen_type( HeaderFormat, plen_field_name )
 
     # Interface
+
     s.recv = RecvIfcRTL( s.PhitType )
     s.pos  = InPort( PositionType ) # TODO: figure out a way to encode position
 
@@ -43,16 +44,20 @@ class MeshRouteUnitRTLMflitXY( Component ):
     s.hold = [ OutPort( Bits1 ) for _ in range( s.num_outports ) ]
 
     # Components
-    s.header      = Wire( HeaderFormat )
-    s.state       = Wire( Bits1 )
-    s.state_next  = Wire( Bits1 )
-    s.out_dir_r   = Wire( Bits3 )
-    s.out_dir     = Wire( Bits3 )
-    s.any_send_xfer = Wire( Bits1 )
+
+    s.header        = Wire( HeaderFormat )
+    s.header_plen   = Wire( PLenType     )
+    s.state         = Wire( Bits1        )
+    s.state_next    = Wire( Bits1        )
+    s.out_dir_r     = Wire( Bits3        )
+    s.out_dir       = Wire( Bits3        )
+    s.any_send_xfer = Wire( Bits1        )
+
+    s.header_plen //= getattr( s.header, plen_field_name )
 
     s.counter = m = Counter( PLenType )
-    m.incr //= 0
-    m.load_value //= s.header.plen
+    m.incr       //= 0
+    m.load_value //= s.header_plen
 
     @update
     def up_get_ret():
@@ -70,6 +75,7 @@ class MeshRouteUnitRTLMflitXY( Component ):
           s.any_send_xfer @= 1
 
     # State transition logic
+
     @update_ff
     def up_state_r():
       if s.reset:
@@ -81,7 +87,7 @@ class MeshRouteUnitRTLMflitXY( Component ):
     def up_state_next():
       if s.state == s.STATE_HEADER:
         # If the packet has body flits
-        if s.any_send_xfer & ( s.header.plen > 0 ):
+        if s.any_send_xfer & ( s.header_plen > 0 ):
           s.state_next @= s.STATE_BODY
 
         else:
@@ -94,6 +100,7 @@ class MeshRouteUnitRTLMflitXY( Component ):
           s.state_next @= s.STATE_BODY
 
     # State output logic
+
     @update
     def up_counter_decr():
       if s.state == s.STATE_HEADER:
@@ -111,6 +118,7 @@ class MeshRouteUnitRTLMflitXY( Component ):
 
     # Routing logic
     # TODO: Figure out how to encode dest id
+
     @update
     def up_out_dir():
       if ( s.state == s.STATE_HEADER ) & s.recv.val:
@@ -130,7 +138,10 @@ class MeshRouteUnitRTLMflitXY( Component ):
 
     @update_ff
     def up_out_dir_r():
-      s.out_dir_r <<= s.out_dir
+      if s.reset:
+        s.out_dir_r <<= 0
+      else:
+        s.out_dir_r <<= s.out_dir
 
     @update
     def up_give_rdy_hold():
