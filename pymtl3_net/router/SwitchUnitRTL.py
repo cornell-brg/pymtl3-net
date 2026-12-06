@@ -5,7 +5,7 @@ SwitchUnitRTL.py
 A switch unit with GetIfcRTL and SendIfcRTL.
 
 Author : Yanghui Ou, Cheng Tan
-  Date : Feb 28, 2019
+  Date : Feb 28, 2019; Dec 5, 2026
 """
 from pymtl3 import *
 from pymtl3.stdlib.stream.ifcs import SendIfcRTL, RecvIfcRTL
@@ -51,10 +51,8 @@ class SwitchUnitRTL( Component ):
       s.send.val @= s.arbiter.grants > 0
 
     # TODO: assert at most one rdy bit
-    @update
-    def up_get_en():
-      for i in range( num_inports ):
-        s.recv[i].rdy @= s.send.rdy & ( s.mux.sel == i )
+    for i in range( num_inports ):
+      s.recv[i].rdy //= lambda: s.send.rdy & s.arbiter.grants[i]
 
   # Line trace
 

@@ -7,13 +7,12 @@ Switch unit that supports multi-flit (single-phit flit) packet.
 R.I.P. Kobe.
 
 Author : Yanghui Ou
-  Date : Jan 26, 2020
+  Date : Jan 26, 2020; Dec 5, 2026
 '''
 from pymtl3 import *
 from pymtl3.stdlib.basic_rtl import Mux, Encoder
-# from pymtl3.stdlib.ifcs import GetIfcRTL, GiveIfcRTL, SendIfcRTL
 from pymtl3.stdlib.stream.ifcs import RecvIfcRTL, SendIfcRTL
-from pymtl3_net.ocnlib.rtl import Counter, GrantHoldArbiter
+from pymtl3_net.ocnlib.rtl import GrantHoldArbiter
 
 class SwitchUnitGrantHoldRTL( Component ):
 
@@ -25,13 +24,13 @@ class SwitchUnitGrantHoldRTL( Component ):
     s.sel_width   = clog2( num_inports )
 
     # Interface
-    s.recv = [ RecvIfcRTL( s.Type ) for _ in range( num_inports )  ]
-    s.hold = InPort(num_inports)
+    s.recv = [ RecvIfcRTL( s.Type ) for _ in range( num_inports ) ]
+    s.hold = InPort( num_inports )
     s.send = SendIfcRTL( s.Type )
 
     # Components
     s.granted_recv_val = Wire()
-    s.any_hold        = Wire()
+    s.any_hold         = Wire()
 
     s.arbiter = GrantHoldArbiter( nreqs=num_inports )
     s.arbiter.hold //= s.any_hold
@@ -61,7 +60,7 @@ class SwitchUnitGrantHoldRTL( Component ):
       s.recv[i].msg //= s.mux.in_[i]
 
     for i in range( num_inports ):
-      s.recv[i].rdy //= lambda: s.send.rdy & ( s.mux.sel == i )
+      s.recv[i].rdy //= lambda: s.send.rdy & s.arbiter.grants[i]
 
     s.send.val //= s.granted_recv_val
 
