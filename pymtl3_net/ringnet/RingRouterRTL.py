@@ -5,7 +5,7 @@ RingRouteRTL.py
 Ring network-on-chip router
 
 Author : Yanghui Ou, Cheng Tan
-  Date : June 25, 2019
+  Date : June 25, 2019; Dec 6, 2026
 """
 from pymtl3_net.ocnlib.ifcs.CreditIfc import CreditRecvIfcRTL, CreditSendIfcRTL
 from pymtl3 import *
@@ -55,7 +55,8 @@ class RingRouterRTL( Component ):
     s.switch_units = [ SwitchUnitType( PacketType, s.num_route_units )
                        for _ in range( s.num_outports ) ]
 
-    s.output_units = [ OutputUnitType( PacketType )
+    s.output_units = [ OutputUnitType( PacketType, vc=vc,
+                                       credit_line=credit_line )
                        for _ in range( s.num_outports ) ]
 
     # Connection
@@ -72,23 +73,34 @@ class RingRouterRTL( Component ):
         s.route_units[i].send[j] //= s.switch_units[j].recv[i]
 
     for j in range( s.num_outports ):
-      s.switch_units[j].send //= s.output_units[j].recv
       s.output_units[j].send //= s.send[j]
+      if s.vc == 1:
+        s.switch_units[j].send //= s.output_units[j].recv[0]
+      else:
+        for v in range( s.vc ):
+          s.output_units[j].recv[v].msg //= s.switch_units[j].send.msg
+
+    if s.vc > 1:
+      @update
+      def up_sw_to_out_val():
+        for j in range( s.num_outports ):
+          for v in range( s.vc ):
+            s.output_units[j].recv[v].val @= (
+              s.switch_units[j].send.val &
+              ( s.switch_units[j].send.msg.vc_id == v )
+            )
+
+      @update
+      def up_sw_to_out_rdy():
+        for j in range( s.num_outports ):
+          s.switch_units[j].send.rdy @= 0
+          for v in range( s.vc ):
+            if s.switch_units[j].send.msg.vc_id == v:
+              s.switch_units[j].send.rdy @= s.output_units[j].recv[v].rdy
 
   # Line trace
 
   def line_trace( s ):
-
-    in_trace  = [ "" for _ in range( s.num_inports  ) ]
-    out_trace = [ "" for _ in range( s.num_outports ) ]
-
-    for i in range( s.num_inports ):
-      in_trace[i]  = "{}".format( s.recv[i].line_trace() )
-    for i in range( s.num_outports ):
-      out_trace[i] = "{}".format( s.send[i].line_trace() )
-
-    return "{}({}){}".format(
-      "|".join( in_trace ),
-      s.pos,
-      "|".join( out_trace )
-    )
+    in_trace  = '|'.join([ f'{ifc}' for ifc in s.recv ])
+    out_trace = '|'.join([ f'{ifc}' for ifc in s.send ])
+    return f'{in_trace}({s.pos}){out_trace}'

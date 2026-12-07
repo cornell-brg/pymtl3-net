@@ -4,7 +4,7 @@
 # Torus network implementation.
 #
 # Author : Cheng Tan, Yanghui Ou
-#   Date : Mar 10, 2019; Dec 5, 2026
+#   Date : Mar 10, 2019; Dec 5, 2026; Dec 6, 2026
 
 from pymtl3_net.channel.ChannelRTL import ChannelRTL
 from pymtl3_net.ocnlib.ifcs.CreditIfc import (CreditRecvRTL2SendRTL,
@@ -23,8 +23,9 @@ class TorusNetworkRTL( Component ):
 
     # Constants
 
-    s.ncols = ncols
-    s.nrows = nrows
+    s.ncols         = ncols
+    s.nrows         = nrows
+    s.vc            = vc
     s.num_routers   = ncols * nrows
     s.num_terminals = s.num_routers
     XType           = mk_bits( clog2(ncols) )
@@ -61,11 +62,31 @@ class TorusNetworkRTL( Component ):
         s.routers[i+(i+1)%ncols-i%ncols].recv[WEST]
 
       # Connect the self port (with Network Interface)
-      s.recv[i]               //= s.recv_adapters[i].recv
       s.recv_adapters[i].send //= s.routers[i].recv[SELF]
-
       s.routers[i].send[SELF] //= s.send_adapters[i].recv
       s.send_adapters[i].send //= s.send[i]
+      if s.vc == 1:
+        s.recv[i] //= s.recv_adapters[i].recv[0]
+      else:
+        for v in range( s.vc ):
+          s.recv_adapters[i].recv[v].msg //= s.recv[i].msg
+
+    if s.vc > 1:
+      @update
+      def up_recv_val():
+        for i in range( s.num_routers ):
+          for v in range( s.vc ):
+            s.recv_adapters[i].recv[v].val @= (
+              s.recv[i].val & ( s.recv[i].msg.vc_id == v )
+            )
+
+      @update
+      def up_recv_rdy():
+        for i in range( s.num_routers ):
+          s.recv[i].rdy @= 0
+          for v in range( s.vc ):
+            if s.recv[i].msg.vc_id == v:
+              s.recv[i].rdy @= s.recv_adapters[i].recv[v].rdy
 
 #    @update
 #    def up_pos():

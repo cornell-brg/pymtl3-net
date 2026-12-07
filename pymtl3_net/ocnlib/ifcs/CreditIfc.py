@@ -1,222 +1,212 @@
 """
 ==========================================================================
- CreditIfc.py
+CreditIfc.py
 ==========================================================================
-Credit based interfaces.
+Credit-based RTL interfaces and stream adapters.
 
 Author : Yanghui Ou
-  Date : June 10, 2019
+  Date : June 10, 2019; Dec 6, 2026
 """
 from pymtl3 import *
-from pymtl3.stdlib.stream.ifcs import RecvIfcRTL, SendIfcRTL
+from pymtl3.stdlib.basic_rtl import Encoder, Mux
 from pymtl3.stdlib.basic_rtl.arbiters import RoundRobinArbiterEn
-from pymtl3.stdlib.basic_rtl import Encoder
+from pymtl3.stdlib.stream.ifcs import RecvIfcRTL, SendIfcRTL
 from pymtl3.stdlib.stream.queues import BypassQueueRTL
 
 from pymtl3_net.ocnlib.rtl import Counter
 
-def enrdy_to_str( msg, en, rdy, trace_len=15 ):
-    if     en  and not rdy: return "X".ljust( trace_len )
-    if             not rdy: return "#".ljust( trace_len )
-    if not en  and     rdy: return " ".ljust( trace_len )
-    return f"{msg}".ljust( trace_len ) # en and rdy
-
 #-------------------------------------------------------------------------
-# RTL interfaces
+# CreditRecvIfcRTL / CreditSendIfcRTL
 #-------------------------------------------------------------------------
+# Symmetric credit-based link interface:
+# - en  : vc-bit one-hot/zero forward enable (bit i targets VC i)
+# - msg : opaque payload (no vc_id field assumed inside MsgType)
+# - yum : vc-bit credit return pulse (bit i returns 1 credit for VC i)
 
 class CreditRecvIfcRTL( Interface ):
 
   def construct( s, MsgType, vc=1 ):
-    assert vc > 1, "We only support multiple virtual channels!"
+    assert vc >= 1, 'vc must be >= 1!'
 
-    s.en  = InPort ()
-    s.msg = InPort ( MsgType )
-    s.yum = [ OutPort() for i in range( vc ) ]
-
+    VCType    = mk_bits( vc )
     s.MsgType = MsgType
-    s.vc    = vc
+    s.vc      = vc
+
+    s.en  = InPort ( VCType  )
+    s.msg = InPort ( MsgType )
+    s.yum = OutPort( VCType  )
 
   def __str__( s ):
     try:
       trace_len = s.trace_len
     except AttributeError:
-      s.trace_len = len( str(s.MsgType()) )
-      trace_len = s.trace_len
-    return "{}:{}".format(
-      enrdy_to_str( s.msg, s.en, True, s.trace_len ),
-      "".join( [ "$" if x else '.' for x in s.yum ] )
-    )
+      s.trace_len = len( str( s.MsgType() ) )
+      trace_len   = s.trace_len
+    en_str  = ''.join([ '*' if s.en [i] else '.' for i in range( s.vc ) ])
+    yum_str = ''.join([ '$' if s.yum[i] else '.' for i in range( s.vc ) ])
+    msg_str = ( f'{s.msg}'.ljust( trace_len ) if s.en > 0
+                else ' '.ljust( trace_len ) )
+    return f'{en_str}:{msg_str}:{yum_str}'
 
 class CreditSendIfcRTL( Interface ):
 
   def construct( s, MsgType, vc=1 ):
-    assert vc > 1, "We only support multiple virtual channels!"
+    assert vc >= 1, 'vc must be >= 1!'
 
-    s.en  = OutPort()
-    s.msg = OutPort( MsgType )
-    s.yum = [ InPort() for _ in range( vc ) ]
-
+    VCType    = mk_bits( vc )
     s.MsgType = MsgType
     s.vc      = vc
+
+    s.en  = OutPort( VCType  )
+    s.msg = OutPort( MsgType )
+    s.yum = InPort ( VCType  )
 
   def __str__( s ):
     try:
       trace_len = s.trace_len
     except AttributeError:
-      s.trace_len = len( str(s.MsgType()) )
-      trace_len = s.trace_len
-    return "{}:{}".format(
-      enrdy_to_str( s.msg, s.en, True, s.trace_len ),
-      "".join( [ "$" if s.yum[i] else '.' for i in range(s.vc) ] )
-    )
+      s.trace_len = len( str( s.MsgType() ) )
+      trace_len   = s.trace_len
+    en_str  = ''.join([ '*' if s.en [i] else '.' for i in range( s.vc ) ])
+    yum_str = ''.join([ '$' if s.yum[i] else '.' for i in range( s.vc ) ])
+    msg_str = ( f'{s.msg}'.ljust( trace_len ) if s.en > 0
+                else ' '.ljust( trace_len ) )
+    return f'{en_str}:{msg_str}:{yum_str}'
 
 #-------------------------------------------------------------------------
-# CL interfaces
+# RecvRTL2CreditSendRTL
 #-------------------------------------------------------------------------
-
-class CreditSendIfcCL( Interface ):
-
-  def construct( s, MsgType, vc=1 ):
-    assert vc > 1, "We only support multiple virtual channels!"
-
-    s.send_msg    = CallerPort( MsgType )
-    s.recv_credit = [ CalleePort() for _ in range( vc ) ]
-
-    s.MsgType = MsgType
-    s.vc      = vc
-
-  def __str__( s ):
-    return ""
-
-class CreditRecvIfcCL( Interface ):
-
-  def construct( s, MsgType, vc=1 ):
-    assert vc > 1, "We only support multiple virtual channels!"
-
-    s.recv_msg    = CalleePort( MsgType )
-    s.send_credit = [ CallerPort() for _ in range( vc ) ]
-
-    s.MsgType = MsgType
-    s.vc    = vc
-
-  def __str__( s ):
-    return ""
-
-#-------------------------------------------------------------------------
-# CreditIfc adapters
-#-------------------------------------------------------------------------
+# Adapts per-VC val/rdy RecvIfcRTL streams to a multiplexed
+# CreditSendIfcRTL with credit-gated round-robin arbitration.
 
 class RecvRTL2CreditSendRTL( Component ):
 
-  def construct( s, MsgType, vc=2, credit_line=1 ):
-    assert vc > 1
+  def construct( s, MsgType, vc=1, credit_line=1 ):
+    assert vc >= 1, 'vc must be >= 1!'
+    assert credit_line >= 1, 'credit_line must be >= 1!'
+
+    # Local parameters
+    s.MsgType  = MsgType
+    s.vc       = vc
+    CreditType = mk_bits( clog2( credit_line + 1 ) )
 
     # Interface
-
-    s.recv = RecvIfcRTL( MsgType )
+    s.recv = [ RecvIfcRTL( MsgType ) for _ in range( vc ) ]
     s.send = CreditSendIfcRTL( MsgType, vc )
 
-    s.MsgType = MsgType
-    s.vc    = vc
-
-    # Components
-
-    CreditType = mk_bits( clog2(credit_line+1) )
-
-    # FIXME: use multiple buffers to avoid deadlock.
-    # s.buffer = BypassQueueRTL( MsgType, num_entries=1 )
+    # Credit counters
     s.credit = [ Counter( CreditType, credit_line ) for _ in range( vc ) ]
 
-    # s.recv           //=  s.buffer.enq
-    # s.buffer.deq.ret //=  s.send.msg
-    s.recv.msg //= s.send.msg
-
-    @update
-    def up_credit_send():
-      s.send.en  @= 0
-      s.recv.rdy @= 0
-      # NOTE: recv.rdy depends on recv.val.
-      #       Be careful about combinationl loop.
-      if s.recv.val:
-        for i in range( vc ):
-          if ( i == s.recv.msg.vc_id ) & ( s.credit[i].count > 0 ):
-            s.send.en  @= 1
-            s.recv.rdy @= 1
-
-    @update
-    def up_counter_decr():
-      for i in range( vc ):
-        s.credit[i].decr @= s.send.en & ( i == s.send.msg.vc_id )
-
     for i in range( vc ):
-      s.credit[i].incr       //= s.send.yum[i]
       s.credit[i].load       //= 0
       s.credit[i].load_value //= 0
 
+    if vc == 1:
+      s.send.msg       //= s.recv[0].msg
+      s.credit[0].incr //= s.send.yum
+      s.credit[0].decr //= s.send.en
+
+      @update
+      def up_rdy_1vc():
+        s.recv[0].rdy @= s.credit[0].count > 0
+
+      @update
+      def up_en_1vc():
+        s.send.en @= s.recv[0].val & s.recv[0].rdy
+
+    else:
+      s.arbiter = RoundRobinArbiterEn( nreqs=vc )
+      s.encoder = Encoder( in_nbits=vc, out_nbits=clog2( vc ) )
+      s.mux     = Mux( MsgType, vc )
+
+      s.arbiter.grants //= s.encoder.in_
+      s.arbiter.grants //= s.send.en
+      s.encoder.out    //= s.mux.sel
+      s.mux.out        //= s.send.msg
+
+      for i in range( vc ):
+        s.recv[i].msg    //= s.mux.in_[i]
+        s.recv[i].rdy    //= s.arbiter.grants[i]
+        s.credit[i].incr //= s.send.yum[i]
+        s.credit[i].decr //= s.send.en[i]
+
+      @update
+      def up_arb_reqs():
+        for i in range( vc ):
+          s.arbiter.reqs[i] @= s.recv[i].val & ( s.credit[i].count > 0 )
+
+      @update
+      def up_arb_en():
+        s.arbiter.en @= s.send.en > 0
+
   def line_trace( s ):
-    return "{}({}){}".format(
-      s.recv,
-      ",".join( [ str(s.credit[i].count) for i in range(s.vc) ] ),
-      s.send,
-    )
+    in_trace = '|'.join([ f'{ifc}' for ifc in s.recv ])
+    credits  = ','.join([ f'{c.count}' for c in s.credit ])
+    return f'{in_trace}({credits}){s.send}'
+
+#-------------------------------------------------------------------------
+# CreditRecvRTL2SendRTL
+#-------------------------------------------------------------------------
+# Buffers incoming flits per VC from a CreditRecvIfcRTL and merges them
+# onto a single val/rdy SendIfcRTL via round-robin arbitration.
 
 class CreditRecvRTL2SendRTL( Component ):
 
-  def construct( s, MsgType, vc=2, credit_line=1, QType=BypassQueueRTL ):
-    assert vc > 1
+  def construct( s, MsgType, vc=1, credit_line=1, QType=BypassQueueRTL ):
+    assert vc >= 1, 'vc must be >= 1!'
+    assert credit_line >= 1, 'credit_line must be >= 1!'
 
-    # Interface
-
-    s.recv = CreditRecvIfcRTL( MsgType, vc )
-    s.send = SendIfcRTL( MsgType )
-
+    # Local parameters
     s.MsgType = MsgType
     s.vc      = vc
 
-    # Components
+    # Interface
+    s.recv = CreditRecvIfcRTL( MsgType, vc )
+    s.send = SendIfcRTL( MsgType )
 
-    CreditType = mk_bits( clog2(credit_line+1) )
-
+    # Per-VC input queues
     s.buffers = [ QType( MsgType, num_entries=credit_line )
                   for _ in range( vc ) ]
-    s.arbiter = RoundRobinArbiterEn( nreqs=vc )
-    s.encoder = Encoder( in_nbits=vc, out_nbits=clog2(vc) )
 
-    for i in range( vc ):
-      s.buffers[i].recv.msg //= s.recv.msg
-      s.buffers[i].send.val //= s.arbiter.reqs[i]
-    s.arbiter.grants //= s.encoder.in_
-    s.arbiter.en     //= s.send.val
+    if vc == 1:
+      s.buffers[0].recv.msg //= s.recv.msg
+      s.buffers[0].recv.val //= s.recv.en
+      s.buffers[0].send     //= s.send
 
-    @update
-    def up_enq():
-      if s.recv.en:
-        for i in range( vc ):
-          s.buffers[i].recv.val @= ( s.recv.msg.vc_id == i )
-      else:
-        for i in range( vc ):
-          s.buffers[i].recv.val @= 0
+      @update
+      def up_yum_1vc():
+        s.recv.yum @= s.send.val & s.send.rdy
 
-    # TODO: add some assertions to make sure val/rdy are both high
-    #       when they should.
-    @update
-    def up_deq_and_send():
+    else:
+      s.arbiter = RoundRobinArbiterEn( nreqs=vc )
+      s.encoder = Encoder( in_nbits=vc, out_nbits=clog2( vc ) )
+      s.mux     = Mux( MsgType, vc )
+
+      s.arbiter.grants //= s.encoder.in_
+      s.encoder.out    //= s.mux.sel
+      s.mux.out        //= s.send.msg
+
       for i in range( vc ):
-        s.buffers[i].send.rdy @= 0
+        s.buffers[i].recv.msg //= s.recv.msg
+        s.buffers[i].recv.val //= s.recv.en[i]
+        s.buffers[i].send.msg //= s.mux.in_[i]
+        s.buffers[i].send.val //= s.arbiter.reqs[i]
 
-      s.send.msg @= s.buffers[ s.encoder.out ].send.msg
+      @update
+      def up_send_val():
+        s.send.val @= s.arbiter.grants > 0
 
-      if s.arbiter.grants > 0:
-        s.send.val @= 1
-        s.buffers[ s.encoder.out ].send.rdy @= s.send.rdy
-      else:
-        s.send.val @= 0
+      @update
+      def up_arb_en():
+        s.arbiter.en @= s.send.val & s.send.rdy
 
-    @update
-    def up_yummy():
-      for i in range( vc ):
-        s.recv.yum[i] @= s.buffers[i].send.val & s.buffers[i].send.rdy
+      @update
+      def up_deq_and_yum():
+        for i in range( vc ):
+          s.buffers[i].send.rdy @= s.send.rdy & s.arbiter.grants[i]
+          s.recv.yum[i]         @= (
+            s.buffers[i].send.val & s.send.rdy & s.arbiter.grants[i]
+          )
 
   def line_trace( s ):
-    return "{}(){}".format( s.recv, s.send )
+    return f'{s.recv}(){s.send}'

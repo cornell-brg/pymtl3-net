@@ -5,7 +5,7 @@ RingNetworkRTL.py
 Ring network implementation.
 
 Author : Yanghui Ou, Cheng Tan
-  Date : June 22, 2019
+  Date : June 22, 2019; Dec 6, 2026
 """
 from pymtl3_net.ocnlib.ifcs.CreditIfc import (CreditRecvRTL2SendRTL,
                                       RecvRTL2CreditSendRTL)
@@ -29,32 +29,59 @@ class RingNetworkRTL( Component ):
 
     # Constants
     s.num_routers = num_routers
-#    IDType = mk_bits(clogs(num_routers))
+    s.vc          = vc
 
     # Interface
     s.recv = [ RecvIfcRTL(PacketType) for _ in range(s.num_routers)]
     s.send = [ SendIfcRTL(PacketType) for _ in range(s.num_routers)]
 
     # Components
-    s.routers = [ RingRouterRTL( PacketType, PositionType, num_routers, vc=vc )
-                     for i in range( num_routers ) ]
+    s.routers = [
+      RingRouterRTL( PacketType, PositionType, num_routers,
+                     vc=vc, credit_line=credit_line )
+      for _ in range( num_routers )
+    ]
 
-    s.recv_adp = [ RecvRTL2CreditSendRTL( PacketType, vc=vc, credit_line=credit_line )
-                        for _ in range( num_routers ) ]
-    s.send_adp = [ CreditRecvRTL2SendRTL( PacketType, vc=vc, credit_line=credit_line )
-                        for _ in range( num_routers ) ]
+    s.recv_adp = [ RecvRTL2CreditSendRTL( PacketType, vc=vc,
+                                          credit_line=credit_line )
+                   for _ in range( num_routers ) ]
+    s.send_adp = [ CreditRecvRTL2SendRTL( PacketType, vc=vc,
+                                          credit_line=credit_line )
+                   for _ in range( num_routers ) ]
 
     # Connect s.routers together in ring
 
     for i in range( s.num_routers ):
-      next_id = (i+1) % num_routers
+      next_id = ( i + 1 ) % num_routers
       s.routers[i].send[RIGHT]      //= s.routers[next_id].recv[LEFT]
       s.routers[next_id].send[LEFT] //= s.routers[i].recv[RIGHT]
+
       # Connect the self port (with Network Interface)
-      s.recv[i]                     //= s.recv_adp[i].recv
-      s.recv_adp[i].send            //= s.routers[i].recv[SELF]
-      s.routers[i].send[SELF]       //= s.send_adp[i].recv
-      s.send_adp[i].send            //= s.send[i]
+      s.recv_adp[i].send      //= s.routers[i].recv[SELF]
+      s.routers[i].send[SELF] //= s.send_adp[i].recv
+      s.send_adp[i].send      //= s.send[i]
+      if s.vc == 1:
+        s.recv[i] //= s.recv_adp[i].recv[0]
+      else:
+        for v in range( s.vc ):
+          s.recv_adp[i].recv[v].msg //= s.recv[i].msg
+
+    if s.vc > 1:
+      @update
+      def up_recv_val():
+        for i in range( s.num_routers ):
+          for v in range( s.vc ):
+            s.recv_adp[i].recv[v].val @= (
+              s.recv[i].val & ( s.recv[i].msg.vc_id == v )
+            )
+
+      @update
+      def up_recv_rdy():
+        for i in range( s.num_routers ):
+          s.recv[i].rdy @= 0
+          for v in range( s.vc ):
+            if s.recv[i].msg.vc_id == v:
+              s.recv[i].rdy @= s.recv_adp[i].recv[v].rdy
 
     @update
     def up_pos():
