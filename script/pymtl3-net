@@ -5,8 +5,9 @@ pymtl3-net
 ==========================================================================
 Frontend script for simulating, generating, and testing on-chip networks.
 
-Author : Yanghui Ou
-  Date : Sep 24, 2019; Dec 5, 2026
+Author: Yanghui Ou
+  Date: Sep 24, 2019; Dec 6, 2026
+
 """
 import argparse
 import os
@@ -65,11 +66,12 @@ Available commands are:
 ./pymtl3-net sim <topology> [<flags>]'
 
 Available topologies:
-  ring   Ring network.
-  mesh   Mesh network.
-  cmesh  Concentrated mesh network.
-  torus  Torus network.
-  bfly   Butterfly network.
+  ring       Ring network.
+  mesh       Mesh network.
+  mesh-mflit Multi-flit mesh network.
+  cmesh      Concentrated mesh network.
+  torus      Torus network.
+  bfly       Butterfly network.
 ''' )
     p.add_argument( 'topology' )
 
@@ -121,11 +123,12 @@ Available topologies:
 ./pymtl3-net gen <topology> [<flags>]'
 
 Available topologies:
-  ring   Ring network.
-  mesh   Mesh network.
-  cmesh  Concentrated mesh network.
-  torus  Torus network.
-  bfly   Butterfly network.
+  ring       Ring network.
+  mesh       Mesh network.
+  mesh-mflit Multi-flit mesh network.
+  cmesh      Concentrated mesh network.
+  torus      Torus network.
+  bfly       Butterfly network.
 ''' )
     p.add_argument( 'topology' )
     topo = p.parse_args( sys.argv[2:3] ).topology
@@ -149,11 +152,12 @@ Available topologies:
 ./pymtl3-net test <topology> [<flags>]'
 
 Available topologies:
-  ring   Ring network.
-  mesh   Mesh network.
-  cmesh  Concentrated mesh network.
-  torus  Torus network.
-  bfly   Butterfly network.
+  ring       Ring network.
+  mesh       Mesh network.
+  mesh-mflit Multi-flit mesh network.
+  cmesh      Concentrated mesh network.
+  torus      Torus network.
+  bfly       Butterfly network.
 ''' )
     p.add_argument( 'topology' )
     topo = p.parse_args( sys.argv[2:3] ).topology

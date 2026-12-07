@@ -4,16 +4,18 @@ sim_utils.py
 ==========================================================================
 Utility functions for pyocn script.
 
-Author : Yanghui Ou
-  Date : Sep 24, 2019; Dec 5, 2026
+Author: Yanghui Ou
+  Date: Sep 24, 2019; Dec 6, 2026
+
 """
 import argparse
 import os
 import sys
 import time
-from collections import deque
+from collections import defaultdict, deque
 from copy import deepcopy
 from dataclasses import dataclass
+from functools import lru_cache
 from random import randint, seed
 
 # Hacky way to add pymtl3-net to path
@@ -22,7 +24,9 @@ sys.path.insert(0, os.path.dirname( os.path.dirname( os.path.abspath(__file__) )
 
 from pymtl3_net.bflynet import BflyNetworkRTL
 from pymtl3_net.cmeshnet import CMeshNetworkRTL
-from pymtl3_net.meshnet import MeshNetworkCL, MeshNetworkRTL
+from pymtl3_net.meshnet import (
+  MeshNetworkCL, MeshNetworkRTL, MeshNetworkMflitRTL,
+)
 from pymtl3_net.ocnlib.ifcs.packets import (mk_bfly_pkt, mk_cmesh_pkt, mk_mesh_pkt,
                                     mk_ring_pkt)
 from pymtl3_net.ocnlib.ifcs.positions import mk_bfly_pos, mk_mesh_pos, mk_ring_pos
@@ -70,6 +74,34 @@ def _add_mesh_arg( p ):
   p.add_argument( '--nrows', type=int, default=2, metavar='', help='Number of rows.' )
   p.add_argument( '--channel-lat', type=int, default=0,  metavar='', help='Channel latency in cycles. 0 means combinational channel.' )
   p.add_argument( '--channel-bw',  type=int, default=32, metavar='', help='Channel bandwidth in bits.' )
+
+#-------------------------------------------------------------------------
+# _add_mesh_mflit_arg
+#-------------------------------------------------------------------------
+
+def _add_mesh_mflit_arg( p ):
+  p.add_argument( '--ncols', type=int, default=2, metavar='',
+                  help='Number of columns.' )
+  p.add_argument( '--nrows', type=int, default=2, metavar='',
+                  help='Number of rows.' )
+  p.add_argument(
+    '--channel-lat', type=int, default=0, metavar='',
+    help='Channel latency in cycles. 0 means combinational channel.',
+  )
+  p.add_argument( '--channel-bw', type=int, default=32, metavar='',
+                  help='Channel (flit) bandwidth in bits.' )
+  p.add_argument(
+    '--plen', type=int, default=2, metavar='',
+    help='Number of payload (body) flits per packet. Default is 2.',
+  )
+  p.add_argument(
+    '--plen-nbits', type=int, default=8, metavar='',
+    help='Bitwidth of payload length field in header. Default is 8.',
+  )
+  p.add_argument(
+    '--opaque-nbits', type=int, default=8, metavar='',
+    help='Bitwidth of opaque field in header. Default is 8.',
+  )
 
 #-------------------------------------------------------------------------
 # add_ring_arg
@@ -131,6 +163,65 @@ def _mk_mesh_net( opts ):
     net    = CLNetWrapper( Pkt, cl_net, nports )
   else:
     net = MeshNetworkRTL( Pkt, Pos, ncols, nrows, channel_lat )
+  return net
+
+#-------------------------------------------------------------------------
+# _mk_mesh_mflit_header / _mk_mesh_mflit_net
+#-------------------------------------------------------------------------
+
+@lru_cache( maxsize=None )
+def _mk_mesh_mflit_header( ncols=2, nrows=2, channel_bw=32,
+                           opaque_nbits=8, plen_nbits=8 ):
+  assert ncols > 0 and nrows > 0
+  XType    = mk_bits( clog2( ncols ) ) if ncols != 1 else Bits1
+  YType    = mk_bits( clog2( nrows ) ) if nrows != 1 else Bits1
+  OpqType  = mk_bits( opaque_nbits )
+  PlenType = mk_bits( plen_nbits )
+
+  min_nbits = 2 * XType.nbits + 2 * YType.nbits + opaque_nbits + plen_nbits
+  if channel_bw < min_nbits:
+    raise ValueError(
+      f'channel_bw ({channel_bw}) must be >= '
+      f'minimum header width ({min_nbits})'
+    )
+
+  fields = {
+    'opaque': OpqType,
+    'src_x':  XType,
+    'src_y':  YType,
+    'dst_x':  XType,
+    'dst_y':  YType,
+    'plen':   PlenType,
+  }
+  if channel_bw > min_nbits:
+    fields['reserved'] = mk_bits( channel_bw - min_nbits )
+
+  def str_func( s ):
+    return f"({s.src_x},{s.src_y})>({s.dst_x},{s.dst_y}):{s.opaque}:L{s.plen}"
+
+  new_name = (
+    f"MeshMflitHeader_{ncols}x{nrows}_{channel_bw}_{opaque_nbits}_{plen_nbits}"
+  )
+  return mk_bitstruct( new_name, fields, namespace = { '__str__': str_func } )
+
+def _mk_mesh_mflit_net( opts ):
+  if hasattr( opts, 'cl' ) and opts.cl:
+    raise ValueError( 'CL model is not supported for mesh-mflit topology.' )
+
+  ncols        = opts.ncols
+  nrows        = opts.nrows
+  channel_bw   = opts.channel_bw
+  channel_lat  = opts.channel_lat
+  opaque_nbits = getattr( opts, 'opaque_nbits', 8 )
+  plen_nbits   = getattr( opts, 'plen_nbits',   8 )
+
+  Pos = mk_mesh_pos( ncols, nrows )
+  Hdr = _mk_mesh_mflit_header(
+    ncols, nrows, channel_bw, opaque_nbits, plen_nbits
+  )
+  net = MeshNetworkMflitRTL( Hdr, Pos, ncols, nrows )
+  if ncols * nrows > 1:
+    net.set_param( 'top.channels*.construct', latency=channel_lat )
   return net
 
 #-------------------------------------------------------------------------
@@ -258,6 +349,54 @@ def _gen_mesh_pkt( opts, timestamp, src_id ):
   return pkt
 
 #-------------------------------------------------------------------------
+# _gen_mesh_mflit_pkt
+#-------------------------------------------------------------------------
+
+def _gen_mesh_mflit_pkt( opts, timestamp, src_id ):
+  ncols        = opts.ncols
+  nrows        = opts.nrows
+  channel_bw   = opts.channel_bw
+  plen         = getattr( opts, 'plen', 2 )
+  plen_nbits   = getattr( opts, 'plen_nbits', 8 )
+  opaque_nbits = getattr( opts, 'opaque_nbits', 8 )
+  nports       = ncols * nrows
+
+  if plen < 0 or plen >= ( 1 << plen_nbits ):
+    max_plen = ( 1 << plen_nbits ) - 1
+    raise ValueError( f'plen ({plen}) must be in [0, {max_plen}]' )
+
+  x_type = mk_bits( clog2( ncols ) ) if ncols != 1 else Bits1
+  y_type = mk_bits( clog2( nrows ) ) if nrows != 1 else Bits1
+  p_type = mk_bits( channel_bw )
+  Hdr    = _mk_mesh_mflit_header(
+    ncols, nrows, channel_bw, opaque_nbits, plen_nbits
+  )
+
+  dst_id = _gen_dst_id( opts.pattern, nports, src_id )
+  ts_int = int( timestamp )
+
+  hdr = Hdr()
+  hdr.src_x = x_type( src_id %  ncols )
+  hdr.src_y = y_type( src_id // ncols )
+  hdr.dst_x = x_type( dst_id %  ncols )
+  hdr.dst_y = y_type( dst_id // ncols )
+  hdr.plen  = mk_bits( plen_nbits )( plen )
+
+  if plen > 0:
+    hdr.opaque = mk_bits( opaque_nbits )( 0 )
+    body       = [ p_type( ts_int, trunc_int=True ) ]
+    for k in range( 1, plen ):
+      body.append( p_type( 0xface0000 + k, trunc_int=True ) )
+    return [ hdr.to_bits() ] + body
+  else:
+    if hasattr( hdr, 'reserved' ):
+      res_type     = Hdr.get_field_type( 'reserved' )
+      hdr.reserved = res_type( ts_int, trunc_int=True )
+    else:
+      hdr.opaque = mk_bits( opaque_nbits )( ts_int, trunc_int=True )
+    return [ hdr.to_bits() ]
+
+#-------------------------------------------------------------------------
 # _gen_ring_net
 #-------------------------------------------------------------------------
 
@@ -358,36 +497,42 @@ def _gen_bfly_pkt( opts, timestamp, src_id ):
 # dictionaries
 #-------------------------------------------------------------------------
 
+_mflit_topos = { 'mesh-mflit' }
+
 _net_arg_dict = {
-  'mesh'  : _add_mesh_arg,
-  'ring'  : _add_ring_arg,
-  'torus' : _add_torus_arg,
-  'cmesh' : _add_cmesh_arg,
-  'bfly'  : _add_bfly_arg,
+  'mesh'       : _add_mesh_arg,
+  'mesh-mflit' : _add_mesh_mflit_arg,
+  'ring'       : _add_ring_arg,
+  'torus'      : _add_torus_arg,
+  'cmesh'      : _add_cmesh_arg,
+  'bfly'       : _add_bfly_arg,
 }
 
 _net_inst_dict = {
-  'mesh'  : _mk_mesh_net,
-  'ring'  : _mk_ring_net,
-  'torus' : _mk_torus_net,
-  'cmesh' : _mk_cmesh_net,
-  'bfly'  : _mk_bfly_net,
+  'mesh'       : _mk_mesh_net,
+  'mesh-mflit' : _mk_mesh_mflit_net,
+  'ring'       : _mk_ring_net,
+  'torus'      : _mk_torus_net,
+  'cmesh'      : _mk_cmesh_net,
+  'bfly'       : _mk_bfly_net,
 }
 
 _net_nports_dict = {
-  'mesh'  : lambda opts: opts.ncols * opts.nrows,
-  'ring'  : lambda opts: opts.nterminals,
-  'torus' : lambda opts: opts.ncols * opts.nrows,
-  'cmesh' : lambda opts: opts.ncols * opts.nrows * opts.nterminals_each,
-  'bfly'  : lambda opts: opts.kary ** opts.nfly,
+  'mesh'       : lambda opts: opts.ncols * opts.nrows,
+  'mesh-mflit' : lambda opts: opts.ncols * opts.nrows,
+  'ring'       : lambda opts: opts.nterminals,
+  'torus'      : lambda opts: opts.ncols * opts.nrows,
+  'cmesh'      : lambda opts: opts.ncols * opts.nrows * opts.nterminals_each,
+  'bfly'       : lambda opts: opts.kary ** opts.nfly,
 }
 
 _pkt_gen_dict = {
-  'mesh'  : _gen_mesh_pkt,
-  'ring'  : _gen_ring_pkt,
-  'torus' : _gen_torus_pkt,
-  'cmesh' : _gen_cmesh_pkt,
-  'bfly'  : _gen_bfly_pkt,
+  'mesh'       : _gen_mesh_pkt,
+  'mesh-mflit' : _gen_mesh_mflit_pkt,
+  'ring'       : _gen_ring_pkt,
+  'torus'      : _gen_torus_pkt,
+  'cmesh'      : _gen_cmesh_pkt,
+  'bfly'       : _gen_bfly_pkt,
 }
 
 #-------------------------------------------------------------------------
@@ -465,8 +610,19 @@ def net_simulate( topo, opts ):
     raise Exception( f'Unknown network topology {topo}' )
 
   # Metadata
-  nports = get_nports( topo, opts )
-  p_type = mk_bits( opts.channel_bw )
+  nports   = get_nports( topo, opts )
+  p_type   = mk_bits( opts.channel_bw )
+  is_mflit = topo in _mflit_topos
+
+  if is_mflit:
+    Hdr = _mk_mesh_mflit_header(
+      opts.ncols, opts.nrows, opts.channel_bw,
+      getattr( opts, 'opaque_nbits', 8 ),
+      getattr( opts, 'plen_nbits',   8 ),
+    )
+    rx_rem      = [ 0 for _ in range( nports ) ]
+    rx_ts       = [ 0 for _ in range( nports ) ]
+    mflit_tx_ts = defaultdict( deque )
 
   # Instantiate network instance
   vprint( f' - instantiating {topo} with {nports} terminals')
@@ -525,11 +681,13 @@ def net_simulate( topo, opts ):
         # Warmup phase - inject non-measure packet
 
         if ncycles <= warmup_ncycles:
-          pkt = _pkt_gen_dict[ topo ]( opts, p_type(0), i )
+          is_measure = False
+          pkt        = _pkt_gen_dict[ topo ]( opts, p_type(0), i )
 
         # Sample phase - inject measure packet
 
         elif mpkt_generated < measure_npackets:
+          is_measure = True
           pkt = _pkt_gen_dict[ topo ](
             opts, p_type( ncycles, trunc_int=True ), i
           )
@@ -538,16 +696,26 @@ def net_simulate( topo, opts ):
         # Drain phase - just inject
 
         else:
-          pkt = _pkt_gen_dict[ topo ]( opts, p_type(0), i )
+          is_measure = False
+          pkt        = _pkt_gen_dict[ topo ]( opts, p_type(0), i )
 
         total_generated += 1
-        src_q[i].append( pkt )
+        if is_mflit:
+          hdr = Hdr.from_bits( pkt[0] )
+          key = ( hdr.src_x.uint(), hdr.src_y.uint(),
+                  hdr.dst_x.uint(), hdr.dst_y.uint() )
+          mflit_tx_ts[ key ].append( ncycles if is_measure else 0 )
+          src_q[i].append( ( pkt[0], is_measure ) )
+          for flit in pkt[1:]:
+            src_q[i].append( ( flit, False ) )
+        else:
+          src_q[i].append( pkt )
 
     # Drive all input ports independent of rdy
 
     for i in range( nports ):
       if len( src_q[i] ) > 0:
-        net.recv[i].msg @= src_q[i][0]
+        net.recv[i].msg @= src_q[i][0][0] if is_mflit else src_q[i][0]
         net.recv[i].val @= 1
       else:
         net.recv[i].val @= 0
@@ -560,16 +728,45 @@ def net_simulate( topo, opts ):
 
     for i in range( nports ):
       if net.recv[i].val and net.recv[i].rdy:
-        recv_pkt = src_q[i].popleft()
-        if int( recv_pkt.payload ) > 0:
-          mpkt_injected += 1
+        if is_mflit:
+          _, is_measure_head = src_q[i].popleft()
+          if is_measure_head:
+            mpkt_injected += 1
+        else:
+          recv_pkt = src_q[i].popleft()
+          if int( recv_pkt.payload ) > 0:
+            mpkt_injected += 1
 
       if net.send[i].val:
-        total_received += 1
-        if int( net.send[i].msg.payload ) > 0:
-          timestamp      = int( net.send[i].msg.payload )
-          total_latency += ( ncycles - timestamp )
-          mpkt_received += 1
+        if is_mflit:
+          if rx_rem[i] == 0:
+            hdr  = Hdr.from_bits( net.send[i].msg )
+            plen = hdr.plen.uint()
+            key  = ( hdr.src_x.uint(), hdr.src_y.uint(),
+                     hdr.dst_x.uint(), hdr.dst_y.uint() )
+            assert i == hdr.dst_y.uint() * opts.ncols + hdr.dst_x.uint()
+            tx_ts = mflit_tx_ts[ key ].popleft()
+            if plen == 0:
+              total_received += 1
+              if tx_ts > 0:
+                total_latency += ( ncycles - tx_ts )
+                mpkt_received += 1
+            else:
+              rx_rem[i] = plen
+              rx_ts[i]  = tx_ts
+          else:
+            rx_rem[i] -= 1
+            if rx_rem[i] == 0:
+              total_received += 1
+              if rx_ts[i] > 0:
+                total_latency += ( ncycles - rx_ts[i] )
+                mpkt_received += 1
+        else:
+          total_received += 1
+          if int( net.send[i].msg.payload ) > 0:
+            timestamp      = int( net.send[i].msg.payload )
+            total_latency += ( ncycles - timestamp )
+            mpkt_received += 1
 
     # Check finish
 
@@ -819,7 +1016,8 @@ def net_simulate_sweep( topo, opts ):
 #-------------------------------------------------------------------------
 
 def gen_verilog( topo, opts ):
-  os.system(f'[ ! -e {topo}.sv ] || rm {topo}.sv')
+  mod_name = topo.replace( '-', '_' )
+  os.system(f'[ ! -e {mod_name}.sv ] || rm {mod_name}.sv')
 
   vprint( f' - instantiating {topo}')
   net = mk_net_inst( topo, opts )
@@ -829,11 +1027,11 @@ def gen_verilog( topo, opts ):
 
   vprint( f' - applying translation pass' )
   net.set_metadata( VerilogTranslationPass.enable, True )
-  net.set_metadata( VerilogTranslationPass.explicit_module_name, topo )
+  net.set_metadata( VerilogTranslationPass.explicit_module_name, mod_name )
   net.apply( VerilogTranslationPass() )
 
   translated_top_module = net.get_metadata( VerilogTranslationPass.translated_top_module )
-  os.system(f'mv {translated_top_module}__pickled.v {topo}.v')
+  os.system(f'mv {translated_top_module}__pickled.v {mod_name}.v')
 
 #-------------------------------------------------------------------------
 # smoke_test
@@ -844,9 +1042,10 @@ def smoke_test( topo, opts ):
     raise Exception( f'Unknown network topology {topo}' )
 
   # Metadata
-  nports = get_nports( topo, opts )
-  p_type = mk_bits( opts.channel_bw )
-  is_cl  = getattr( opts, 'cl', False )
+  nports   = get_nports( topo, opts )
+  p_type   = mk_bits( opts.channel_bw )
+  is_mflit = topo in _mflit_topos
+  is_cl    = getattr( opts, 'cl', False )
 
   # Instantiate network instance
   vprint( f' - instantiating {topo} with {nports} terminals')
@@ -859,7 +1058,7 @@ def smoke_test( topo, opts ):
   # Elaborating network instance
   vprint( f' - elaborating {topo}' )
   net.elaborate()
-  net.apply( DefaultPassGroup(linetrace=True) )
+  net.apply( DefaultPassGroup() )
 
   vprint( f' - resetting network')
   net.sim_reset()
@@ -888,6 +1087,42 @@ def smoke_test( topo, opts ):
       ncycles += 1
 
     if recv_pkt is not None and recv_pkt.payload == p_type(1024):
+      print( f' - [{_green}passed{_reset}]' )
+    else:
+      print( f' - [{_red}FAILED{_reset}]' )
+      sys.exit( 1 )
+
+  elif is_mflit:
+    for i in range( nports ):
+      net.send[i].rdy @= 1 # Always ready
+
+    sent_flits = _pkt_gen_dict[ topo ]( pkt_opts, p_type(1024), 0 )
+    recv_flits = []
+    tx_idx     = 0
+
+    while len( recv_flits ) < len( sent_flits ) and ncycles < max_cycles:
+      if tx_idx < len( sent_flits ):
+        net.recv[0].msg @= sent_flits[ tx_idx ]
+        net.recv[0].val @= 1
+      else:
+        net.recv[0].val @= 0
+
+      net.sim_eval_combinational()
+
+      if net.recv[0].val and net.recv[0].rdy:
+        tx_idx += 1
+
+      if net.send[ nports-1 ].val:
+        recv_flits.append( p_type( net.send[ nports-1 ].msg ) )
+
+      if opts.trace:
+        print( f'{ncycles:3}: {net.line_trace()}' )
+      net.sim_tick()
+      ncycles += 1
+
+    net.recv[0].val @= 0
+
+    if recv_flits == sent_flits:
       print( f' - [{_green}passed{_reset}]' )
     else:
       print( f' - [{_red}FAILED{_reset}]' )

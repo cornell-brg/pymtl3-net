@@ -5,7 +5,7 @@ pymtl3-net_test.py
 A regression test to test out all possible commands of pymtl3-net script.
 
 Author : Shunning Jiang, Yanghui Ou
-  Date : Dec 11, 2019; Dec 5, 2026
+  Date : Dec 11, 2019; Dec 6, 2026
 """
 import os
 import re
@@ -13,8 +13,9 @@ from subprocess import check_output, CalledProcessError
 
 import pytest
 
-nets    = [ 'ring', 'torus', 'mesh', 'cmesh', 'bfly' ]
-cl_nets = [ 'ring', 'torus', 'mesh' ]
+nets         = [ 'ring', 'torus', 'mesh', 'mesh-mflit', 'cmesh', 'bfly' ]
+rtl_sim_nets = [ 'ring', 'torus', 'mesh', 'cmesh', 'bfly' ]
+cl_nets      = [ 'ring', 'torus', 'mesh' ]
 
 sim_dir = os.path.dirname( os.path.abspath( __file__ ) )
 sim     = sim_dir + os.path.sep + 'pymtl3-net'
@@ -23,7 +24,7 @@ def command( cmd ):
   print(" ".join(cmd))
   try:
     result = check_output( cmd ).strip()
-    return result.decode( 'utf-8', errors='replace' )
+    return result.decode('utf-8', errors='replace')
   except CalledProcessError as e:
     raise Exception( "Error running simulator!\n\n"
                      "Simulator command line: {cmd}\n\n"
@@ -32,11 +33,15 @@ def command( cmd ):
 
 def test_gen():
   for net in nets:
-    filename = f"{net}.v"
+    mod_name = net.replace( '-', '_' )
+    filename = f"{mod_name}.v"
     if os.path.exists( filename ):
       os.remove( filename )
     command( [ sim, 'gen', net ] )
     assert os.path.exists( filename )
+    with open( filename ) as f:
+      content = f.read()
+    assert f"module {mod_name}" in content
 
 def test_test():
   for net in nets:
@@ -68,7 +73,7 @@ def _parse_sim_stats( out ):
       stats[ m.group(1).strip() ] = float( m.group(2) )
   return stats
 
-@pytest.mark.parametrize( 'net', nets )
+@pytest.mark.parametrize( 'net', rtl_sim_nets )
 def test_sim( net ):
   out = command( [
     sim, 'sim', net,
@@ -96,3 +101,25 @@ def test_sim_cl( net ):
 
   out_test = command( [ sim, 'test', net, '--cl' ] )
   assert "passed" in out_test
+
+def test_sim_mesh_mflit():
+  cases = [ ( '0', '0' ), ( '2', '0' ), ( '2', '1' ), ( '4', '1' ) ]
+  for plen, chl_lat in cases:
+    out = command( [
+      sim, 'sim', 'mesh-mflit',
+      '--ncols', '2', '--nrows', '2',
+      '--channel-lat', chl_lat, '--plen', plen,
+      '--warmup-ncycles', '10', '--measure-npackets', '10',
+      '--timeout-ncycles', '1000',
+    ] )
+    stats = _parse_sim_stats( out )
+    assert stats['packets received'] > 0
+    assert stats['#measure packets'] >= 10
+    assert stats['average latency'] > 0.0
+    assert stats['simulated cycles'] < 1000
+
+  out_smoke = command( [
+    sim, 'test', 'mesh-mflit',
+    '--ncols', '2', '--nrows', '2', '--channel-lat', '1', '--plen', '5',
+  ] )
+  assert "passed" in out_smoke
