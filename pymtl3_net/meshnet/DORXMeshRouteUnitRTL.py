@@ -1,11 +1,11 @@
 """
 =========================================================================
-DORXRouteUnitRTL.py
+DORXMeshRouteUnitRTL.py
 =========================================================================
 A DOR route unit with get/give interface.
 
 Author : Yanghui Ou, Cheng Tan
-  Date : Mar 25, 2019
+  Date : Mar 25, 2019; Dec 5, 2026
 """
 from pymtl3 import *
 from pymtl3.stdlib.stream.ifcs import RecvIfcRTL, SendIfcRTL
@@ -15,7 +15,7 @@ from .directions import *
 
 class DORXMeshRouteUnitRTL( Component ):
 
-  def construct( s, PacketType, PositionType, num_outports ):
+  def construct( s, PacketType, PositionType, num_outports = 5 ):
 
     # Interface
 
@@ -43,7 +43,8 @@ class DORXMeshRouteUnitRTL( Component ):
         s.send[i].val @= Bits1(0)
 
       if s.recv.val:
-        if s.pos.pos_x == s.recv.msg.dst_x and s.pos.pos_y == s.recv.msg.dst_y:
+        if ( ( s.pos.pos_x == s.recv.msg.dst_x ) &
+             ( s.pos.pos_y == s.recv.msg.dst_y ) ):
           s.out_dir @= SELF
         elif s.recv.msg.dst_x < s.pos.pos_x:
           s.out_dir @= WEST
