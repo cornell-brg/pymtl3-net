@@ -5,7 +5,7 @@ RingRouteUnitRTL.py
 A ring route unit with val/rdy interface.
 
 Author : Yanghui Ou, Cheng Tan
-  Date : April 6, 2019
+  Date : April 6, 2019; Dec 7, 2026
 """
 from copy import deepcopy
 
@@ -44,7 +44,8 @@ class RingRouteUnitRTL( Component ):
     # Connections
 
     for i in range( s.num_outports ):
-      s.send_rdy[i] //= s.send[i].rdy
+      s.send_rdy[i]   //= s.send[i].rdy
+      s.send_msg_wire //= s.send[i].msg
 
     # Routing logic
     @update
@@ -78,7 +79,6 @@ class RingRouteUnitRTL( Component ):
           s.send_msg_wire.vc_id @= 1
 
         s.send[ s.out_dir ].val @= 1
-        s.send[ s.out_dir ].msg @= s.send_msg_wire
 
     @update
     def up_ru_recv_rdy():
