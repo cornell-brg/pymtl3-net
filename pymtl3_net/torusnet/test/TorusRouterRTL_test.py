@@ -5,7 +5,7 @@ TorusRouterRTL_test.py
 Tests for TorusRouterRTL.
 
 Author : Yanghui Ou, Cheng Tan
-  Date : June 28, 2019
+  Date : June 28, 2019; Dec 6, 2026
 """
 from itertools import product
 
@@ -48,17 +48,34 @@ class TestHarness( Component ):
     s.sinks = [ TestNetSinkRTL( PktType, sink_msgs[i], cmp_fn=cmp_fn )
                 for i in range( 5 ) ]
 
-    s.src_adapters  = [ RecvRTL2CreditSendRTL( PktType, vc=2 )
+    s.src_adapters  = [ RecvRTL2CreditSendRTL( PktType, vc=2, credit_line=2 )
                         for _ in range( 5 ) ]
-    s.sink_adapters = [ CreditRecvRTL2SendRTL( PktType, vc=2 )
+    s.sink_adapters = [ CreditRecvRTL2SendRTL( PktType, vc=2, credit_line=2 )
                         for _ in range( 5 ) ]
 
     # Connections
-    for i in range (5):
-      s.srcs[i].send          //= s.src_adapters[i].recv
+    for i in range( 5 ):
       s.src_adapters[i].send  //= s.dut.recv[i]
       s.dut.send[i]           //= s.sink_adapters[i].recv
       s.sink_adapters[i].send //= s.sinks[i].recv
+      for v in range( 2 ):
+        s.src_adapters[i].recv[v].msg //= s.srcs[i].send.msg
+
+    @update
+    def up_src_val():
+      for i in range( 5 ):
+        for v in range( 2 ):
+          s.src_adapters[i].recv[v].val @= (
+            s.srcs[i].send.val & ( s.srcs[i].send.msg.vc_id == v )
+          )
+
+    @update
+    def up_src_rdy():
+      for i in range( 5 ):
+        s.srcs[i].send.rdy @= 0
+        for v in range( 2 ):
+          if s.srcs[i].send.msg.vc_id == v:
+            s.srcs[i].send.rdy @= s.src_adapters[i].recv[v].rdy
 
     s.dut.pos //= MeshPos( pos_x, pos_y )
 

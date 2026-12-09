@@ -4,7 +4,7 @@
 # Test for TorusNetworkRTL
 #
 # Author : Yanghui Ou, Cheng Tan
-#   Date : July 1, 2019; Dec 5, 2026
+#   Date : July 1, 2019; Dec 5, 2026; Dec 6, 2026
 
 import os
 import pytest
@@ -144,6 +144,24 @@ class TorusNetwork_Tests:
     dst_pkts = torusnet_fl( ncols, nrows, src_pkts )
     th       = TestHarness( Pkt, ncols, nrows, src_pkts, dst_pkts )
     run_sim( th, cmdline_opts, max_cycles=10 )
+
+  def test_credit_line4( s, cmdline_opts ):
+    ncols, nrows = 2, 2
+    Pkt          = mk_mesh_pkt( ncols, nrows, vc=2 )
+    src_pkts     = mk_src_pkts( ncols, nrows, [
+      #    src_x  y  dst_x  y   opq vc payload
+      Pkt(     0, 0,     1, 1,  0,  0, 0xfaceb00c ),
+      Pkt(     1, 0,     0, 1,  1,  0, 0xdeadface ),
+      Pkt(     0, 1,     1, 0,  2,  0, 0xdeadbabe ),
+      Pkt(     1, 1,     0, 0,  3,  0, 0xcafebabe ),
+      Pkt(     0, 0,     1, 1,  4,  0, 0x11111111 ),
+      Pkt(     1, 1,     0, 0,  5,  0, 0x22222222 ),
+    ])
+    dst_pkts = torusnet_fl( ncols, nrows, src_pkts )
+    th       = TestHarness( Pkt, ncols, nrows, src_pkts, dst_pkts )
+    th.set_param( 'top.dut.construct', credit_line=4 )
+    th.set_param( 'top.sinks*.construct', initial_delay=10 )
+    run_sim( th, cmdline_opts )
 
   def test_simple_3x3( s, cmdline_opts ):
     ncols = 3
