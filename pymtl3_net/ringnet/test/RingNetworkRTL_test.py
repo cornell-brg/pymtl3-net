@@ -5,7 +5,7 @@ RingNetworkRTL_test.py
 Test for RingNetworkRTL
 
 Author : Yanghui Ou, Cheng Tan
-  Date : June 28, 2019
+  Date : June 28, 2019; Dec 6, 2026
 """
 from pymtl3 import *
 from pymtl3.stdlib.stream.SourceRTL import SourceRTL as TestSrcRTL
@@ -139,3 +139,21 @@ class RingNetwork_Tests:
 
   def test_anti_cycle_verilog( self ):
     self._test_anti_cycle('zeros')
+
+  def test_credit_line4( s, cmdline_opts ):
+    nterminals = 4
+    Pkt        = mk_ring_pkt( nterminals )
+    src_pkts   = mk_src_pkts( nterminals, [
+      #    src  dst opq vc payload
+      Pkt( 0,   2,  0,  0, 0xfaceb00c ),
+      Pkt( 1,   3,  1,  0, 0xdeadbeef ),
+      Pkt( 2,   0,  2,  0, 0xbaadface ),
+      Pkt( 3,   1,  3,  0, 0xcafebabe ),
+      Pkt( 0,   3,  4,  0, 0x11111111 ),
+      Pkt( 3,   0,  5,  0, 0x22222222 ),
+    ])
+    dst_pkts = ringnet_fl( src_pkts )
+    th       = TestHarness( Pkt, nterminals, src_pkts, dst_pkts )
+    th.set_param( 'top.dut.construct', credit_line=4 )
+    th.set_param( 'top.sinks*.construct', initial_delay=10 )
+    run_sim( th, cmdline_opts )

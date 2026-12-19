@@ -2,25 +2,29 @@
 ==========================================================================
 InputUnitCreditRTL.py
 ==========================================================================
-An input unit with a credit based interface.
+An input unit with a credit-based interface.
 
 Author : Yanghui Ou
-  Date : June 22, 2019
+  Date : June 22, 2019; Dec 6, 2026
 """
-from pymtl3_net.ocnlib.ifcs.CreditIfc import CreditRecvIfcRTL
 from pymtl3 import *
 from pymtl3.stdlib.stream.ifcs import SendIfcRTL
-from pymtl3.stdlib.basic_rtl.arbiters import RoundRobinArbiterEn
-from pymtl3.stdlib.basic_rtl import Encoder
 from pymtl3.stdlib.stream.queues import NormalQueueRTL
 
+from pymtl3_net.ocnlib.ifcs.CreditIfc import CreditRecvIfcRTL
+
+#-------------------------------------------------------------------------
+# InputUnitCreditRTL
+#-------------------------------------------------------------------------
 
 class InputUnitCreditRTL( Component ):
 
-  def construct( s, PacketType, QueueType = NormalQueueRTL,
+  def construct( s, PacketType, QueueType=NormalQueueRTL,
                  vc=2, credit_line=2 ):
+    assert vc >= 1, 'vc must be >= 1!'
+    assert credit_line >= 1, 'credit_line must be >= 1!'
 
-    # Local paramters
+    # Local parameters
     s.vc = vc
 
     # Interface
@@ -28,26 +32,31 @@ class InputUnitCreditRTL( Component ):
     s.recv = CreditRecvIfcRTL( PacketType, vc=vc )
     s.send = [ SendIfcRTL( PacketType ) for _ in range( vc ) ]
 
+    # Per-VC input queues
     s.buffers = [ QueueType( PacketType, num_entries=credit_line )
                   for _ in range( vc ) ]
 
-    for i in range( vc ):
-      s.buffers[i].recv.msg //= s.recv.msg
-      s.buffers[i].send     //= s.send[i]
-      s.recv.yum[i]         //= lambda: s.send[i].val & s.send[i].rdy
+    if vc == 1:
+      s.buffers[0].recv.msg //= s.recv.msg
+      s.buffers[0].recv.val //= s.recv.en
+      s.buffers[0].send     //= s.send[0]
 
-    @update
-    def up_enq():
-      if s.recv.en:
+      @update
+      def up_yum_1vc():
+        s.recv.yum @= s.send[0].val & s.send[0].rdy
+
+    else:
+      for i in range( vc ):
+        s.buffers[i].recv.msg //= s.recv.msg
+        s.buffers[i].recv.val //= s.recv.en[i]
+        s.buffers[i].send     //= s.send[i]
+
+      @update
+      def up_yum():
         for i in range( vc ):
-          s.buffers[i].recv.val @= ( s.recv.msg.vc_id == i )
-      else:
-        for i in range( vc ):
-          s.buffers[i].recv.val @= 0
+          s.recv.yum[i] @= s.send[i].val & s.send[i].rdy
 
   def line_trace( s ):
-    return "{}({}){}".format(
-      s.recv,
-      ",".join([ str(s.buffers[i].count) for i in range( s.vc ) ]),
-      "|".join([ str(s.send[i]) for i in range( s.vc ) ]),
-    )
+    counts    = ','.join([ f'{s.buffers[i].count}' for i in range( s.vc ) ])
+    out_trace = '|'.join([ f'{s.send[i]}'          for i in range( s.vc ) ])
+    return f'{s.recv}({counts}){out_trace}'
