@@ -7,10 +7,12 @@ Ring network implementation.
 Author : Yanghui Ou, Cheng Tan
   Date : June 22, 2019; Dec 6, 2026
 """
-from pymtl3_net.ocnlib.ifcs.CreditIfc import (CreditRecvRTL2SendRTL,
-                                      RecvRTL2CreditSendRTL)
 from pymtl3 import *
 from pymtl3.stdlib.stream.ifcs import RecvIfcRTL, SendIfcRTL
+
+from pymtl3_net.channel.ChannelCreditRTL import ChannelCreditRTL
+from pymtl3_net.ocnlib.ifcs.CreditIfc import CreditRecvRTL2SendRTL
+from pymtl3_net.router.OutputUnitCreditRTL import OutputUnitCreditRTL
 
 from .directions import *
 from .RingRouterRTL import RingRouterRTL
@@ -28,12 +30,13 @@ class RingNetworkRTL( Component ):
    ):
 
     # Constants
-    s.num_routers = num_routers
-    s.vc          = vc
+    s.num_routers  = num_routers
+    s.vc           = vc
+    s.num_channels = num_routers * 2
 
     # Interface
-    s.recv = [ RecvIfcRTL(PacketType) for _ in range(s.num_routers)]
-    s.send = [ SendIfcRTL(PacketType) for _ in range(s.num_routers)]
+    s.recv = [ RecvIfcRTL( PacketType ) for _ in range( s.num_routers ) ]
+    s.send = [ SendIfcRTL( PacketType ) for _ in range( s.num_routers ) ]
 
     # Components
     s.routers = [
@@ -42,46 +45,46 @@ class RingNetworkRTL( Component ):
       for _ in range( num_routers )
     ]
 
-    s.recv_adp = [ RecvRTL2CreditSendRTL( PacketType, vc=vc,
-                                          credit_line=credit_line )
+    s.channels = [
+      ChannelCreditRTL( PacketType, vc=vc, latency=chl_lat )
+      for _ in range( s.num_channels )
+    ]
+
+    s.recv_adp = [ OutputUnitCreditRTL( PacketType, vc=vc,
+                                        credit_line=credit_line )
                    for _ in range( num_routers ) ]
     s.send_adp = [ CreditRecvRTL2SendRTL( PacketType, vc=vc,
                                           credit_line=credit_line )
                    for _ in range( num_routers ) ]
 
-    # Connect s.routers together in ring
+    # Connect s.routers together in ring via credit channels
 
+    chl_id = 0
     for i in range( s.num_routers ):
       next_id = ( i + 1 ) % num_routers
-      s.routers[i].send[RIGHT]      //= s.routers[next_id].recv[LEFT]
-      s.routers[next_id].send[LEFT] //= s.routers[i].recv[RIGHT]
+      s.routers[i].send[RIGHT]      //= s.channels[chl_id].recv
+      s.channels[chl_id].send       //= s.routers[next_id].recv[LEFT]
+      chl_id += 1
+
+      s.routers[next_id].send[LEFT] //= s.channels[chl_id].recv
+      s.channels[chl_id].send       //= s.routers[i].recv[RIGHT]
+      chl_id += 1
 
       # Connect the self port (with Network Interface)
+      s.recv[i]               //= s.recv_adp[i].recv
       s.recv_adp[i].send      //= s.routers[i].recv[SELF]
       s.routers[i].send[SELF] //= s.send_adp[i].recv
       s.send_adp[i].send      //= s.send[i]
-      if s.vc == 1:
-        s.recv[i] //= s.recv_adp[i].recv[0]
-      else:
-        for v in range( s.vc ):
-          s.recv_adp[i].recv[v].msg //= s.recv[i].msg
 
-    if s.vc > 1:
+    if s.vc == 1:
+      for i in range( s.num_routers ):
+        s.recv_adp[i].vc_en //= 1
+    else:
       @update
-      def up_recv_val():
+      def up_recv_vc_en():
         for i in range( s.num_routers ):
           for v in range( s.vc ):
-            s.recv_adp[i].recv[v].val @= (
-              s.recv[i].val & ( s.recv[i].msg.vc_id == v )
-            )
-
-      @update
-      def up_recv_rdy():
-        for i in range( s.num_routers ):
-          s.recv[i].rdy @= 0
-          for v in range( s.vc ):
-            if s.recv[i].msg.vc_id == v:
-              s.recv[i].rdy @= s.recv_adp[i].recv[v].rdy
+            s.recv_adp[i].vc_en[v] @= ( s.recv[i].msg.vc_id == v )
 
     @update
     def up_pos():

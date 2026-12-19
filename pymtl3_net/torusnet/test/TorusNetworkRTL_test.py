@@ -4,7 +4,7 @@
 # Test for TorusNetworkRTL
 #
 # Author : Yanghui Ou, Cheng Tan
-#   Date : July 1, 2019; Dec 5, 2026; Dec 6, 2026
+#   Date : July 1, 2019; Dec 18, 2026
 
 import os
 import pytest
@@ -34,7 +34,7 @@ class TestHarness( Component ):
 
     s.srcs  = [ TestSrcRTL   ( PktType, src_msgs[i] )
                 for i in range ( s.nrouters ) ]
-    s.dut   = TorusNetworkRTL( PktType, MeshPos, ncols, nrows, 0)
+    s.dut   = TorusNetworkRTL( PktType, MeshPos, ncols, nrows )
     s.sinks = [ TestNetSinkRTL  ( PktType, sink_msgs[i], cmp_fn =cmp_fn )
                 for i in range ( s.nrouters ) ]
 
@@ -162,6 +162,26 @@ class TorusNetwork_Tests:
     th.set_param( 'top.dut.construct', credit_line=4 )
     th.set_param( 'top.sinks*.construct', initial_delay=10 )
     run_sim( th, cmdline_opts )
+
+  def test_channel_latency_cycles( s, cmdline_opts ):
+    # 3x3 torus, (0,0) -> (1,1) traverses 2 hops; each hop adds chl_lat.
+    ncols, nrows = 3, 3
+    hops         = 2
+    Pkt          = mk_mesh_pkt( ncols, nrows, vc=2 )
+    src_pkts     = mk_src_pkts( ncols, nrows, [
+      Pkt( 0, 0, 1, 1, 0, 0, 0xfaceb00c ),
+    ])
+    dst_pkts     = torusnet_fl( ncols, nrows, src_pkts )
+
+    cycles = {}
+    for chl_lat in ( 0, 1, 2 ):
+      th = TestHarness( Pkt, ncols, nrows, src_pkts, dst_pkts )
+      th.set_param( 'top.dut.construct', chl_lat=chl_lat )
+      run_sim( th, cmdline_opts, max_cycles=100 )
+      cycles[ chl_lat ] = th.sim_cycle_count()
+
+    assert cycles[1] - cycles[0] == hops
+    assert cycles[2] - cycles[0] == 2 * hops
 
   def test_simple_3x3( s, cmdline_opts ):
     ncols = 3

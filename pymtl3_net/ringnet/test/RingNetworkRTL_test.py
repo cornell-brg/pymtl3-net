@@ -31,7 +31,7 @@ class TestHarness( Component ):
 
     s.srcs  = [ TestSrcRTL( MsgType, src_msgs[i] )
               for i in range( num_routers ) ]
-    s.dut   = RingNetworkRTL( MsgType, RingPos, num_routers, 0)
+    s.dut   = RingNetworkRTL( MsgType, RingPos, num_routers )
     s.sinks = [ TestNetSinkRTL( MsgType, sink_msgs[i],
               cmp_fn = cmp_fn )
               for i in range( num_routers ) ]
@@ -157,3 +157,23 @@ class RingNetwork_Tests:
     th.set_param( 'top.dut.construct', credit_line=4 )
     th.set_param( 'top.sinks*.construct', initial_delay=10 )
     run_sim( th, cmdline_opts )
+
+  def test_channel_latency_cycles( s, cmdline_opts ):
+    # 4-node ring, 0 -> 2 traverses 2 hops; each hop adds chl_lat cycles.
+    nterminals = 4
+    hops       = 2
+    Pkt        = mk_ring_pkt( nterminals )
+    src_pkts   = mk_src_pkts( nterminals, [
+      Pkt( 0, 2, 0, 0, 0xfaceb00c ),
+    ])
+    dst_pkts   = ringnet_fl( src_pkts )
+
+    cycles = {}
+    for chl_lat in ( 0, 1, 2 ):
+      th = TestHarness( Pkt, nterminals, src_pkts, dst_pkts )
+      th.set_param( 'top.dut.construct', chl_lat=chl_lat )
+      run_sim( th, cmdline_opts, max_cycles=100 )
+      cycles[ chl_lat ] = th.sim_cycle_count()
+
+    assert cycles[1] - cycles[0] == hops
+    assert cycles[2] - cycles[0] == 2 * hops

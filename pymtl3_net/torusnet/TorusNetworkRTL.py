@@ -4,13 +4,14 @@
 # Torus network implementation.
 #
 # Author : Cheng Tan, Yanghui Ou
-#   Date : Mar 10, 2019; Dec 5, 2026; Dec 6, 2026
+#   Date : Mar 10, 2019; Dec 18, 2026
 
-from pymtl3_net.channel.ChannelRTL import ChannelRTL
-from pymtl3_net.ocnlib.ifcs.CreditIfc import (CreditRecvRTL2SendRTL,
-                                      RecvRTL2CreditSendRTL)
 from pymtl3 import *
 from pymtl3.stdlib.stream.ifcs import RecvIfcRTL, SendIfcRTL
+
+from pymtl3_net.channel.ChannelCreditRTL import ChannelCreditRTL
+from pymtl3_net.ocnlib.ifcs.CreditIfc import CreditRecvRTL2SendRTL
+from pymtl3_net.router.OutputUnitCreditRTL import OutputUnitCreditRTL
 
 from .directions import *
 from .TorusRouterRTL import TorusRouterRTL
@@ -28,65 +29,73 @@ class TorusNetworkRTL( Component ):
     s.vc            = vc
     s.num_routers   = ncols * nrows
     s.num_terminals = s.num_routers
-    XType           = mk_bits( clog2(ncols) )
-    YType           = mk_bits( clog2(nrows ) )
+    s.num_channels  = s.num_routers * 4
+    XType           = mk_bits( clog2( ncols ) )
+    YType           = mk_bits( clog2( nrows ) )
 
     # Interface
 
-    s.recv = [ RecvIfcRTL(PacketType) for _ in range(s.num_terminals)]
-    s.send = [ SendIfcRTL(PacketType) for _ in range(s.num_terminals)]
+    s.recv = [ RecvIfcRTL( PacketType ) for _ in range( s.num_terminals ) ]
+    s.send = [ SendIfcRTL( PacketType ) for _ in range( s.num_terminals ) ]
 
     # Components
 
     s.routers = [ TorusRouterRTL( PacketType, PositionType,
                                   ncols=ncols, nrows=nrows,
                                   vc=vc, credit_line=credit_line )
-                     for i in range( s.num_routers ) ]
+                  for _ in range( s.num_routers ) ]
 
-    s.recv_adapters = [ RecvRTL2CreditSendRTL( PacketType, vc=vc,
-        credit_line=credit_line ) for _ in range( s.num_routers ) ]
+    s.channels = [
+      ChannelCreditRTL( PacketType, vc=vc, latency=chl_lat )
+      for _ in range( s.num_channels )
+    ]
+
+    s.recv_adapters = [ OutputUnitCreditRTL( PacketType, vc=vc,
+                                             credit_line=credit_line )
+                        for _ in range( s.num_routers ) ]
     s.send_adapters = [ CreditRecvRTL2SendRTL( PacketType, vc=vc,
-        credit_line=credit_line ) for _ in range( s.num_routers ) ]
+                                               credit_line=credit_line )
+                        for _ in range( s.num_routers ) ]
 
-    # Connect s.routers together in Torus
+    # Connect s.routers together in Torus via credit channels
 
-    chl_id  = 0
-    for i in range (s.num_routers):
+    chl_id = 0
+    for i in range( s.num_routers ):
       s_idx = ( i - ncols + s.num_routers ) % s.num_routers
-      s.routers[i].send[SOUTH] //= s.routers[s_idx].recv[NORTH]
-      s.routers[i].send[NORTH] //=\
-        s.routers[(i+ncols+s.num_routers)%s.num_routers].recv[SOUTH]
-      s.routers[i].send[WEST]  //=\
-        s.routers[i-(i%ncols-(i-1)%ncols)].recv[EAST]
-      s.routers[i].send[EAST]  //=\
-        s.routers[i+(i+1)%ncols-i%ncols].recv[WEST]
+      s.routers[i].send[SOUTH] //= s.channels[chl_id].recv
+      s.channels[chl_id].send  //= s.routers[s_idx].recv[NORTH]
+      chl_id += 1
+
+      n_idx = ( i + ncols ) % s.num_routers
+      s.routers[i].send[NORTH] //= s.channels[chl_id].recv
+      s.channels[chl_id].send  //= s.routers[n_idx].recv[SOUTH]
+      chl_id += 1
+
+      w_idx = i - ( i % ncols - ( i - 1 ) % ncols )
+      s.routers[i].send[WEST]  //= s.channels[chl_id].recv
+      s.channels[chl_id].send  //= s.routers[w_idx].recv[EAST]
+      chl_id += 1
+
+      e_idx = i + ( i + 1 ) % ncols - i % ncols
+      s.routers[i].send[EAST]  //= s.channels[chl_id].recv
+      s.channels[chl_id].send  //= s.routers[e_idx].recv[WEST]
+      chl_id += 1
 
       # Connect the self port (with Network Interface)
+      s.recv[i]               //= s.recv_adapters[i].recv
       s.recv_adapters[i].send //= s.routers[i].recv[SELF]
       s.routers[i].send[SELF] //= s.send_adapters[i].recv
       s.send_adapters[i].send //= s.send[i]
-      if s.vc == 1:
-        s.recv[i] //= s.recv_adapters[i].recv[0]
-      else:
-        for v in range( s.vc ):
-          s.recv_adapters[i].recv[v].msg //= s.recv[i].msg
 
-    if s.vc > 1:
+    if s.vc == 1:
+      for i in range( s.num_routers ):
+        s.recv_adapters[i].vc_en //= 1
+    else:
       @update
-      def up_recv_val():
+      def up_recv_vc_en():
         for i in range( s.num_routers ):
           for v in range( s.vc ):
-            s.recv_adapters[i].recv[v].val @= (
-              s.recv[i].val & ( s.recv[i].msg.vc_id == v )
-            )
-
-      @update
-      def up_recv_rdy():
-        for i in range( s.num_routers ):
-          s.recv[i].rdy @= 0
-          for v in range( s.vc ):
-            if s.recv[i].msg.vc_id == v:
-              s.recv[i].rdy @= s.recv_adapters[i].recv[v].rdy
+            s.recv_adapters[i].vc_en[v] @= ( s.recv[i].msg.vc_id == v )
 
 #    @update
 #    def up_pos():

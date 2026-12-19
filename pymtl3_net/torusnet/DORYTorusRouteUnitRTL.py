@@ -100,9 +100,9 @@ class DORYTorusRouteUnitRTL( Component ):
 
         # Turning logic
 
-        s.turning @= ( s.recv.msg.src_x == s.pos.pos_x ) & \
-                     ( s.recv.msg.src_y != s.pos.pos_y ) & \
-                     ( s.out_dir == WEST ) | ( s.out_dir == EAST )
+        s.turning @= ( ( s.recv.msg.src_x == s.pos.pos_x ) &
+                       ( s.recv.msg.src_y != s.pos.pos_y ) &
+                       ( ( s.out_dir == WEST ) | ( s.out_dir == EAST ) ) )
 
         # Dateline logic
 

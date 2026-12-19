@@ -2,16 +2,19 @@
 ==========================================================================
 InputOutputUnitCredit_test.py
 ==========================================================================
-Composition tests for InputUnitCreditRTL and OutputUnitCreditRTL.
+Composition tests for InputUnitCreditRTL and credit-gated
+OutputUnitCreditRTL.
 
 Author : Yanghui Ou
   Date : June 22, 2019; Dec 6, 2026
 """
 import pytest
 from pymtl3 import *
+from pymtl3.stdlib.basic_rtl import Encoder, Mux
+from pymtl3.stdlib.basic_rtl.arbiters import RoundRobinArbiterEn
 from pymtl3.stdlib.stream.ifcs import RecvIfcRTL, SendIfcRTL
-from pymtl3.stdlib.stream.SourceRTL import SourceRTL as TestSrcRTL
 from pymtl3.stdlib.stream.SinkRTL import SinkRTL as TestSinkRTL
+from pymtl3.stdlib.stream.SourceRTL import SourceRTL as TestSrcRTL
 from pymtl3.stdlib.test_utils.test_helpers import (
   config_model_with_cmdline_opts,
   finalize_verilator,
@@ -25,6 +28,8 @@ from ..OutputUnitCreditRTL import OutputUnitCreditRTL
 #-------------------------------------------------------------------------
 # CreditUnitPair
 #-------------------------------------------------------------------------
+# Mirrors the router pattern: credit-gated arbiter/mux feeding a
+# zero-arbiter OutputUnitCreditRTL -> InputUnitCreditRTL credit link.
 
 class CreditUnitPair( Component ):
 
@@ -37,10 +42,39 @@ class CreditUnitPair( Component ):
     s.input_unit  = InputUnitCreditRTL ( Type, vc=vc,
                                          credit_line=credit_line )
 
-    for i in range( vc ):
-      s.recv[i]             //= s.output_unit.recv[i]
-      s.input_unit.send[i]  //= s.send[i]
     s.output_unit.send //= s.input_unit.recv
+    for i in range( vc ):
+      s.input_unit.send[i] //= s.send[i]
+
+    if vc == 1:
+      s.recv[0]           //= s.output_unit.recv
+      s.output_unit.vc_en //= 1
+    else:
+      s.arbiter = RoundRobinArbiterEn( nreqs=vc )
+      s.encoder = Encoder( in_nbits=vc, out_nbits=clog2( vc ) )
+      s.mux     = Mux( Type, vc )
+
+      s.arbiter.grants //= s.encoder.in_
+      s.arbiter.grants //= s.output_unit.vc_en
+      s.encoder.out    //= s.mux.sel
+      s.mux.out        //= s.output_unit.recv.msg
+
+      for i in range( vc ):
+        s.recv[i].msg //= s.mux.in_[i]
+        s.recv[i].rdy //= lambda: s.output_unit.recv.rdy & s.arbiter.grants[i]
+
+      @update
+      def up_arb_reqs():
+        for i in range( vc ):
+          s.arbiter.reqs[i] @= s.recv[i].val & s.output_unit.has_credit[i]
+
+      @update
+      def up_out_val():
+        s.output_unit.recv.val @= s.arbiter.grants > 0
+
+      @update
+      def up_arb_en():
+        s.arbiter.en @= s.output_unit.recv.val & s.output_unit.recv.rdy
 
   def line_trace( s ):
     return f'{s.output_unit.line_trace()} >>> {s.input_unit.line_trace()}'
@@ -101,7 +135,8 @@ def test_backpressure( cmdline_opts ):
 
 def test_no_hol_blocking( cmdline_opts ):
   # Stall VC 0 sink for 30 cycles while VC 1 streams freely.
-  # VC 1 must finish before VC 0's stall even lifts.
+  # Credit-gated arbitration must let VC 1 finish at full 1 flit/cycle
+  # throughput well before VC 0's stall lifts.
   vc0_msgs = [ b32( 0x100 + j ) for j in range( 4 ) ]
   vc1_msgs = [ b32( 0x200 + j ) for j in range( 8 ) ]
   th = TestHarness( Bits32, [ vc0_msgs, vc1_msgs ], [ vc0_msgs, vc1_msgs ],
@@ -120,6 +155,6 @@ def test_no_hol_blocking( cmdline_opts ):
 
     assert th.done()
     assert vc1_done_cycle is not None
-    assert vc1_done_cycle < 25
+    assert vc1_done_cycle < 18
   finally:
     finalize_verilator( th )
