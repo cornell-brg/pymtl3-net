@@ -63,33 +63,46 @@ class TorusRouterRTL( Component ):
 
     for i in range( s.num_route_units ):
       for j in range( s.num_outports ):
-        s.route_units[i].send[j] //= s.switch_units[j].recv[i]
+        s.route_units[i].send[j].msg //= s.switch_units[j].recv[i].msg
+        s.route_units[i].send[j].rdy //= s.switch_units[j].recv[i].rdy
 
     for j in range( s.num_outports ):
+      s.switch_units[j].send //= s.output_units[j].recv
       s.output_units[j].send //= s.send[j]
-      if s.vc == 1:
-        s.switch_units[j].send //= s.output_units[j].recv[0]
-      else:
-        for v in range( s.vc ):
-          s.output_units[j].recv[v].msg //= s.switch_units[j].send.msg
 
-    if s.vc > 1:
+    if s.vc == 1:
+      for j in range( s.num_outports ):
+        s.output_units[j].vc_en //= 1
+
       @update
-      def up_sw_to_out_val():
-        for j in range( s.num_outports ):
-          for v in range( s.vc ):
-            s.output_units[j].recv[v].val @= (
-              s.switch_units[j].send.val &
-              ( s.switch_units[j].send.msg.vc_id == v )
+      def up_credit_gate_1vc():
+        for i in range( s.num_route_units ):
+          for j in range( s.num_outports ):
+            s.switch_units[j].recv[i].val @= (
+              s.route_units[i].send[j].val &
+              s.output_units[j].has_credit
             )
 
+    else:
       @update
-      def up_sw_to_out_rdy():
+      def up_credit_gate():
+        for i in range( s.num_route_units ):
+          for j in range( s.num_outports ):
+            s.switch_units[j].recv[i].val @= 0
+            for v in range( s.vc ):
+              if s.route_units[i].send[j].msg.vc_id == v:
+                s.switch_units[j].recv[i].val @= (
+                  s.route_units[i].send[j].val &
+                  s.output_units[j].has_credit[v]
+                )
+
+      @update
+      def up_out_vc_en():
         for j in range( s.num_outports ):
-          s.switch_units[j].send.rdy @= 0
           for v in range( s.vc ):
-            if s.switch_units[j].send.msg.vc_id == v:
-              s.switch_units[j].send.rdy @= s.output_units[j].recv[v].rdy
+            s.output_units[j].vc_en[v] @= (
+              s.switch_units[j].send.msg.vc_id == v
+            )
 
   # Line trace
 
