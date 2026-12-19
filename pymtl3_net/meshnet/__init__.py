@@ -1,5 +1,7 @@
 from .MeshNetworkCL import MeshNetworkCL
 from .MeshNetworkRTL import MeshNetworkRTL
 from .MeshNetworkMflitRTL import MeshNetworkMflitRTL
+from .MeshNetworkMflitCreditRTL import MeshNetworkMflitCreditRTL
 from .MeshRouterMflitRTL import MeshRouterMflitRTL
+from .MeshRouterMflitCreditRTL import MeshRouterMflitCreditRTL
 from .MeshRouteUnitRTLMflitXY import MeshRouteUnitRTLMflitXY
