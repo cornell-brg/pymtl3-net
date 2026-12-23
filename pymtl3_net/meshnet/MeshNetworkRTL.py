@@ -20,13 +20,13 @@ class MeshNetworkRTL( Component ):
   def construct( s, PacketType, PositionType,
                  ncols=4, nrows=4, chl_lat=0 ):
 
+    assert ncols >= 1 and nrows >= 1, 'Mesh dimensions must be >= 1!'
+
     # Local parameters
 
     s.num_routers   = ncols * nrows
     s.num_terminals = s.num_routers
-    num_channels    = (nrows*(ncols-1)+ncols*(nrows-1)) * 2
-    XType           = mk_bits( clog2(ncols) )
-    YType           = mk_bits( clog2(nrows ) )
+    num_channels    = ( nrows * ( ncols - 1 ) + ncols * ( nrows - 1 ) ) * 2
 
     # Interface
 
@@ -38,8 +38,9 @@ class MeshNetworkRTL( Component ):
     s.routers  = [ MeshRouterRTL( PacketType, PositionType )
                    for _ in range( s.num_routers ) ]
 
-    s.channels = [ ChannelRTL( PacketType, latency = chl_lat )
-                   for _ in range( num_channels ) ]
+    if num_channels > 0:
+      s.channels = [ ChannelRTL( PacketType, latency = chl_lat )
+                     for _ in range( num_channels ) ]
 
     # Wire the position ports of router
 

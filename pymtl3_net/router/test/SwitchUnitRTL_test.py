@@ -35,6 +35,7 @@ def test_idle_and_backpressure( cmdline_opts ):
     dut.send.rdy @= 1
     dut.sim_eval_combinational()
     assert dut.send.val == 0
+    assert dut.grants == 0
     assert [ int(dut.recv[i].rdy) for i in range(5) ] == [ 0, 0, 0, 0, 0 ]
     dut.sim_tick()
 
@@ -46,6 +47,7 @@ def test_idle_and_backpressure( cmdline_opts ):
     dut.send.rdy    @= 0
     dut.sim_eval_combinational()
     assert dut.send.val == 1
+    assert int( dut.grants ) in ( 1 << 1, 1 << 3 )
     assert [ int(dut.recv[i].rdy) for i in range(5) ] == [ 0, 0, 0, 0, 0 ]
     dut.sim_tick()
   finally:
@@ -78,6 +80,7 @@ def test_switch_unit_simple( cmdline_opts ):
       rdys = [ int(dut.recv[j].rdy) for j in range(5) ]
       assert sum( rdys ) == 1
       winner = rdys.index( 1 )
+      assert dut.grants == ( 1 << winner )
       assert winner in port_msgs
       assert dut.send.msg == port_msgs[ winner ]
       seen.add( winner )
