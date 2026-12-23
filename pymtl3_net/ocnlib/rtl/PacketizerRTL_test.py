@@ -254,11 +254,74 @@ def test_packetizer_custom_plen_field( cmdline_opts ):
     run_sim( th, cmdline_opts, max_cycles=200 )
 
 #-------------------------------------------------------------------------
-# Hypothesis property-based random test
+# Hypothesis property-based random tests
 #-------------------------------------------------------------------------
 
+_DYN_HDR_CACHE = {}
+
+def mk_dyn_hdr( phit_nbits, plen_nbits ):
+  key = ( phit_nbits, plen_nbits )
+  if key not in _DYN_HDR_CACHE:
+    meta_nbits = phit_nbits - plen_nbits
+    _DYN_HDR_CACHE[ key ] = mk_bitstruct(
+      f'DynHdr_{phit_nbits}_{plen_nbits}',
+      {
+        'meta' : mk_bits( meta_nbits ),
+        'plen' : mk_bits( plen_nbits ),
+      },
+    )
+  return _DYN_HDR_CACHE[ key ]
+
 @st.composite
-def packetizer_strategy( draw ):
+def packetizer_param_strategy( draw ):
+  phit_nbits     = draw( st.integers( 8, 32 ) )
+  nbody          = draw( st.integers( 1, 8 ) )
+  pld_nbits      = draw( st.integers(
+    ( nbody - 1 ) * phit_nbits + 1, nbody * phit_nbits
+  ) )
+  min_plen_nbits = clog2( nbody + 1 )
+  plen_nbits     = draw( st.integers(
+    min_plen_nbits, min( phit_nbits - 1, min_plen_nbits + 3 )
+  ) )
+  dyn            = draw( st.booleans() )
+  src_init       = draw( st.integers( 0, 4 ) )
+  src_intv       = draw( st.integers( 0, 4 ) )
+  snk_init       = draw( st.integers( 0, 4 ) )
+  snk_intv       = draw( st.integers( 0, 4 ) )
+  npkts          = draw( st.integers( 1, 10 ) )
+
+  HdrT     = mk_dyn_hdr( phit_nbits, plen_nbits )
+  PldT     = mk_bits( pld_nbits )
+  meta_max = ( 1 << ( phit_nbits - plen_nbits ) ) - 1
+  plen_max = ( 1 << plen_nbits ) - 1
+  pld_max  = ( 1 << pld_nbits ) - 1
+
+  pairs = []
+  for _ in range( npkts ):
+    meta = draw( st.integers( 0, meta_max ) )
+    plen = draw( st.integers( 0, plen_max ) )
+    pld  = draw( st.integers( 0, pld_max  ) )
+    pairs.append( ( HdrT( meta, plen ), PldT( pld ) ) )
+
+  return HdrT, PldT, dyn, src_init, src_intv, snk_init, snk_intv, pairs
+
+@hypothesis.settings(
+  deadline              = None,
+  max_examples          = 5 if os.environ.get( 'CI' ) else 50,
+  suppress_health_check = [ hypothesis.HealthCheck.function_scoped_fixture ],
+)
+@hypothesis.given( cfg=packetizer_param_strategy() )
+def test_hypothesis_params( cfg, cmdline_opts ):
+  HdrT, PldT, dyn, src_init, src_intv, snk_init, snk_intv, pairs = cfg
+  th = TestHarness( HdrT, PldT, pairs, dynamic_len=dyn )
+  th.set_param( 'top.src_pld.construct',
+                initial_delay=src_init, interval_delay=src_intv )
+  th.set_param( 'top.sink.construct',
+                initial_delay=snk_init, interval_delay=snk_intv )
+  run_sim( th, cmdline_opts, max_cycles=2000 )
+
+@st.composite
+def packetizer_nested_strategy( draw ):
   dyn      = draw( st.booleans() )
   src_init = draw( st.integers( 0, 5 ) )
   src_intv = draw( st.integers( 0, 5 ) )
@@ -286,8 +349,8 @@ def packetizer_strategy( draw ):
   max_examples          = 5 if os.environ.get( 'CI' ) else 30,
   suppress_health_check = [ hypothesis.HealthCheck.function_scoped_fixture ],
 )
-@hypothesis.given( cfg=packetizer_strategy() )
-def test_pyh2( cfg, cmdline_opts ):
+@hypothesis.given( cfg=packetizer_nested_strategy() )
+def test_hypothesis_nested( cfg, cmdline_opts ):
   dyn, src_init, src_intv, snk_init, snk_intv, pairs = cfg
   th = TestHarness( Hdr32Plen8, NestedPayload78, pairs, dynamic_len=dyn )
   th.set_param( 'top.src_pld.construct',

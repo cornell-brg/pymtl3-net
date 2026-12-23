@@ -11,7 +11,6 @@ Author : Yanghui Ou
 import os
 
 import hypothesis
-from hypothesis import strategies as st
 import pytest
 from pymtl3 import *
 from pymtl3.stdlib.stream import SinkRTL as TestSink
@@ -37,6 +36,8 @@ from .PacketizerRTL_test import (
   mk_dyn_pairs,
   mk_nested_pairs,
   pack_expected_flits,
+  packetizer_nested_strategy,
+  packetizer_param_strategy,
   to_uint,
 )
 
@@ -364,40 +365,46 @@ def test_mesh_credit_roundtrip( cmdline_opts ):
   run_sim( th, cmdline_opts, max_cycles=500 )
 
 #-------------------------------------------------------------------------
-# Hypothesis property-based random round-trip test
+# Hypothesis property-based random tests
 #-------------------------------------------------------------------------
 
-@st.composite
-def roundtrip_strategy( draw ):
-  dyn      = draw( st.booleans() )
-  src_init = draw( st.integers( 0, 5 ) )
-  src_intv = draw( st.integers( 0, 5 ) )
-  snk_init = draw( st.integers( 0, 5 ) )
-  snk_intv = draw( st.integers( 0, 5 ) )
-  npkts    = draw( st.integers( 1, 10 ) )
-  pairs    = []
-  for _ in range( npkts ):
-    dst_x = draw( st.integers( 0, 15 ) )
-    dst_y = draw( st.integers( 0, 15 ) )
-    opq   = draw( st.integers( 0, 255 ) )
-    plen  = draw( st.integers( 0, 5 ) )
-    cmd   = draw( st.integers( 0, 15 ) )
-    tag   = draw( st.integers( 0, 255 ) )
-    addr  = draw( st.integers( 0, ( 1 << 32 ) - 1 ) )
-    data  = draw( st.integers( 0, ( 1 << 34 ) - 1 ) )
-    pairs.append((
-      Hdr32Plen8( dst_x, dst_y, opq, plen, 0 ),
-      NestedPayload78( InnerMeta( cmd, tag ), addr, data ),
-    ))
-  return dyn, src_init, src_intv, snk_init, snk_intv, pairs
+@hypothesis.settings(
+  deadline              = None,
+  max_examples          = 5 if os.environ.get( 'CI' ) else 50,
+  suppress_health_check = [ hypothesis.HealthCheck.function_scoped_fixture ],
+)
+@hypothesis.given( cfg=packetizer_param_strategy() )
+def test_hypothesis_depacketizer( cfg, cmdline_opts ):
+  HdrT, PldT, dyn, src_init, src_intv, snk_init, snk_intv, pairs = cfg
+  th = TestHarness( HdrT, PldT, pairs, dynamic_len=dyn )
+  th.set_param( 'top.src.construct',
+                initial_delay=src_init, interval_delay=src_intv )
+  th.set_param( 'top.sink_pld.construct',
+                initial_delay=snk_init, interval_delay=snk_intv )
+  run_sim( th, cmdline_opts, max_cycles=2000 )
+
+@hypothesis.settings(
+  deadline              = None,
+  max_examples          = 5 if os.environ.get( 'CI' ) else 50,
+  suppress_health_check = [ hypothesis.HealthCheck.function_scoped_fixture ],
+)
+@hypothesis.given( cfg=packetizer_param_strategy() )
+def test_hypothesis_roundtrip_params( cfg, cmdline_opts ):
+  HdrT, PldT, dyn, src_init, src_intv, snk_init, snk_intv, pairs = cfg
+  th = RoundtripTestHarness( HdrT, PldT, pairs, dynamic_len=dyn )
+  th.set_param( 'top.src_pld.construct',
+                initial_delay=src_init, interval_delay=src_intv )
+  th.set_param( 'top.sink_pld.construct',
+                initial_delay=snk_init, interval_delay=snk_intv )
+  run_sim( th, cmdline_opts, max_cycles=2000 )
 
 @hypothesis.settings(
   deadline              = None,
   max_examples          = 5 if os.environ.get( 'CI' ) else 30,
   suppress_health_check = [ hypothesis.HealthCheck.function_scoped_fixture ],
 )
-@hypothesis.given( cfg=roundtrip_strategy() )
-def test_pyh2( cfg, cmdline_opts ):
+@hypothesis.given( cfg=packetizer_nested_strategy() )
+def test_hypothesis_roundtrip_nested( cfg, cmdline_opts ):
   dyn, src_init, src_intv, snk_init, snk_intv, pairs = cfg
   th = RoundtripTestHarness( Hdr32Plen8, NestedPayload78, pairs,
                              dynamic_len=dyn )
