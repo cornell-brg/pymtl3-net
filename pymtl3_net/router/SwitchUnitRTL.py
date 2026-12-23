@@ -25,8 +25,9 @@ class SwitchUnitRTL( Component ):
 
     # Interface
 
-    s.recv = [ RecvIfcRTL( PacketType ) for _ in range( s.num_inports ) ]
-    s.send = SendIfcRTL( PacketType )
+    s.recv   = [ RecvIfcRTL( PacketType ) for _ in range( s.num_inports ) ]
+    s.send   = SendIfcRTL( PacketType )
+    s.grants = OutPort( num_inports )
 
     # Components
 
@@ -41,6 +42,8 @@ class SwitchUnitRTL( Component ):
     s.encoder.out //= s.mux.sel
 
     # Connections
+
+    s.grants //= s.arbiter.grants
 
     for i in range( num_inports ):
       s.recv[i].val //= s.arbiter.reqs[i]

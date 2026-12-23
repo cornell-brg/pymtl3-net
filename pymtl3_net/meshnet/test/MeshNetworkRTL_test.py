@@ -7,6 +7,7 @@ Test for NetworkRTL
 Author : Yanghui Ou, Cheng Tan
   Date : Mar 20, 2019
 """
+import pytest
 from pymtl3_net.meshnet.DORXMeshRouteUnitRTL import DORXMeshRouteUnitRTL
 from pymtl3_net.meshnet.DORYMeshRouteUnitRTL import DORYMeshRouteUnitRTL
 from pymtl3_net.meshnet.MeshNetworkRTL import MeshNetworkRTL
@@ -105,6 +106,31 @@ def test_srcsink_mesh4x4( cmdline_opts ):
     # print("src", i, [str(y) for y in x] )
   # for i,x in enumerate(sink_packets):
     # print("sink", i, [str(y) for y in x] )
+  th = TestHarness( PacketType, ncols, nrows, src_packets, sink_packets,
+                    0, 0, 0, 0 )
+  run_sim( th, cmdline_opts )
+
+#-------------------------------------------------------------------------
+# Degenerate 1D and 1x1 mesh dimensions
+#-------------------------------------------------------------------------
+
+@pytest.mark.parametrize( 'ncols, nrows', [ ( 1, 1 ), ( 1, 3 ), ( 3, 1 ) ] )
+def test_degenerate_dims( ncols, nrows, cmdline_opts ):
+  nterminals   = ncols * nrows
+  PacketType   = mk_mesh_pkt( ncols, nrows, opaque_nbits=4,
+                              vc=1, payload_nbits=16 )
+  src_packets  = [ [] for _ in range( nterminals ) ]
+  sink_packets = [ [] for _ in range( nterminals ) ]
+
+  for src in range( nterminals ):
+    dst = ( src + 1 ) % nterminals
+    pkt = PacketType(
+      src % ncols, src // ncols, dst % ncols, dst // ncols,
+      src, 0x100 + src,
+    )
+    src_packets [ src ].append( pkt )
+    sink_packets[ dst ].append( pkt )
+
   th = TestHarness( PacketType, ncols, nrows, src_packets, sink_packets,
                     0, 0, 0, 0 )
   run_sim( th, cmdline_opts )
