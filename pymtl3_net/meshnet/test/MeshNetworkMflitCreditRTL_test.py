@@ -198,10 +198,18 @@ def test_sanity_check():
   ( 1, 3, 2, 2, 1 ),
   ( 3, 1, 2, 2, 1 ),
   ( 1, 1, 2, 2, 0 ),
+  ( 3, 3, 2, 2, 1 ),
   ( 4, 4, 2, 2, 1 ),
 ])
 def test_mflit_vc_mesh( ncols, nrows, vc, credit_line, chl_lat,
                         cmdline_opts ):
+  # 4x4 multi-flit credit Verilation generates a 76 MB single-TU C++ file
+  # that exhausts GitHub Actions runner RAM under g++; 3x3 covers full
+  # interior-router Verilator simulation on CI while 4x4 runs in Python.
+  if ( ncols * nrows >= 16 and 'CI' in os.environ and
+       cmdline_opts['test_verilog'] ):
+    pytest.skip( '4x4 mflit credit Verilation exceeds CI runner RAM' )
+
   pkts = neighbor_vc_pkts( ncols, nrows, vc )
   if ncols == 1 and nrows == 1:
     pkts = [
