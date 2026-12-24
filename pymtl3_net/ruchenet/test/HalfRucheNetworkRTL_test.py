@@ -189,14 +189,14 @@ def test_degenerate_dims( ncols, nrows, cmdline_opts ):
 @st.composite
 def half_ruche_strategy( draw ):
   ncols         = draw( st.integers( 1, 6 ) )
-  nrows         = draw( st.integers( 1, 2 ) )
+  nrows         = draw( st.integers( 1, 4 ) )
   ruche_factor  = draw( st.integers( 0, 3 ) )
   depopulated   = draw( st.booleans() )
   route_algo    = draw( st.sampled_from( list( VALID_ROUTE_ALGOS ) ) )
   chl_lat       = draw( st.integers( 0, 1 ) )
   src_interval  = draw( st.integers( 0, 2 ) )
   sink_interval = draw( st.integers( 0, 2 ) )
-  npkts         = draw( st.integers( 1, 16 ) )
+  npkts         = draw( st.integers( 1, 24 ) )
   pkts          = []
   for _ in range( npkts ):
     sx      = draw( st.integers( 0, ncols - 1 ) )
@@ -242,4 +242,4 @@ def test_hypothesis_half_ruche( cfg, cmdline_opts ):
   )
   if n > 1 and chl_lat > 0:
     th.set_param( 'top.dut.channels*.construct', latency=chl_lat )
-  run_sim( th, cmdline_opts )
+  run_sim( th, cmdline_opts, max_cycles=1500 )
