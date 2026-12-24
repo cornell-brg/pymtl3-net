@@ -5,7 +5,7 @@ pymtl3-net_test.py
 A regression test to test out all possible commands of pymtl3-net script.
 
 Author : Shunning Jiang, Yanghui Ou
-  Date : Dec 11, 2019; Dec 6, 2026
+  Date : Dec 11, 2019; Dec 23, 2026
 """
 import os
 import re
@@ -13,9 +13,16 @@ from subprocess import check_output, CalledProcessError
 
 import pytest
 
-nets         = [ 'ring', 'torus', 'mesh', 'mesh-mflit', 'cmesh', 'bfly' ]
-rtl_sim_nets = [ 'ring', 'torus', 'mesh', 'cmesh', 'bfly' ]
-cl_nets      = [ 'ring', 'torus', 'mesh' ]
+nets = [
+  'ring', 'torus', 'mesh', 'mesh-credit', 'mesh-mflit',
+  'mesh-mflit-credit', 'cmesh', 'bfly',
+  'reqresp-xbar', 'reqresp-mesh',
+]
+rtl_sim_nets = [
+  'ring', 'torus', 'mesh', 'mesh-credit', 'cmesh', 'bfly',
+  'reqresp-xbar', 'reqresp-mesh',
+]
+cl_nets = [ 'ring', 'torus', 'mesh' ]
 
 sim_dir = os.path.dirname( os.path.abspath( __file__ ) )
 sim     = sim_dir + os.path.sep + 'pymtl3-net'
@@ -123,3 +130,35 @@ def test_sim_mesh_mflit():
     '--ncols', '2', '--nrows', '2', '--channel-lat', '1', '--plen', '5',
   ] )
   assert "passed" in out_smoke
+
+def test_sim_mesh_mflit_credit():
+  cases = [ ( '2', '0', '2' ), ( '2', '1', '3' ) ]
+  for plen, chl_lat, vc in cases:
+    out = command( [
+      sim, 'sim', 'mesh-mflit-credit',
+      '--ncols', '2', '--nrows', '2', '--vc', vc,
+      '--channel-lat', chl_lat, '--plen', plen,
+      '--warmup-ncycles', '10', '--measure-npackets', '10',
+      '--timeout-ncycles', '1000',
+    ] )
+    stats = _parse_sim_stats( out )
+    assert stats['packets received'] > 0
+    assert stats['#measure packets'] >= 10
+    assert stats['average latency'] > 0.0
+    assert stats['simulated cycles'] < 1000
+
+def test_reqresp_cli_modes():
+  for topo in ( 'reqresp-xbar', 'reqresp-mesh' ):
+    out_rob = command( [
+      sim, 'test', topo, '--in-order', '--phit-nbits', '16',
+    ] )
+    assert 'passed' in out_rob
+    out_sim = command( [
+      sim, 'sim', topo, '--in-order', '--phit-nbits', '16',
+      '--warmup-ncycles', '10', '--measure-npackets', '10',
+      '--timeout-ncycles', '1000', '--injection-rate', '10',
+    ] )
+    stats = _parse_sim_stats( out_sim )
+    assert stats['packets received'] > 0
+    assert stats['#measure packets'] >= 10
+    assert stats['average latency'] > 0.0

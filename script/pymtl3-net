@@ -6,7 +6,7 @@ pymtl3-net
 Frontend script for simulating, generating, and testing on-chip networks.
 
 Author: Yanghui Ou
-  Date: Sep 24, 2019; Dec 6, 2026
+  Date: Sep 24, 2019; Dec 23, 2026
 
 """
 import argparse
@@ -66,12 +66,16 @@ Available commands are:
 ./pymtl3-net sim <topology> [<flags>]'
 
 Available topologies:
-  ring       Ring network.
-  mesh       Mesh network.
-  mesh-mflit Multi-flit mesh network.
-  cmesh      Concentrated mesh network.
-  torus      Torus network.
-  bfly       Butterfly network.
+  ring              Ring network.
+  mesh              Mesh network.
+  mesh-credit       Single-flit credit-VC mesh network.
+  mesh-mflit        Multi-flit mesh network.
+  mesh-mflit-credit Multi-flit credit-VC mesh network.
+  cmesh             Concentrated mesh network.
+  torus             Torus network.
+  bfly              Butterfly network.
+  reqresp-xbar      Request/Response crossbar network.
+  reqresp-mesh      Request/Response 2-VC credit mesh network.
 ''' )
     p.add_argument( 'topology' )
 
@@ -123,12 +127,16 @@ Available topologies:
 ./pymtl3-net gen <topology> [<flags>]'
 
 Available topologies:
-  ring       Ring network.
-  mesh       Mesh network.
-  mesh-mflit Multi-flit mesh network.
-  cmesh      Concentrated mesh network.
-  torus      Torus network.
-  bfly       Butterfly network.
+  ring              Ring network.
+  mesh              Mesh network.
+  mesh-credit       Single-flit credit-VC mesh network.
+  mesh-mflit        Multi-flit mesh network.
+  mesh-mflit-credit Multi-flit credit-VC mesh network.
+  cmesh             Concentrated mesh network.
+  torus             Torus network.
+  bfly              Butterfly network.
+  reqresp-xbar      Request/Response crossbar network.
+  reqresp-mesh      Request/Response 2-VC credit mesh network.
 ''' )
     p.add_argument( 'topology' )
     topo = p.parse_args( sys.argv[2:3] ).topology
@@ -152,12 +160,16 @@ Available topologies:
 ./pymtl3-net test <topology> [<flags>]'
 
 Available topologies:
-  ring       Ring network.
-  mesh       Mesh network.
-  mesh-mflit Multi-flit mesh network.
-  cmesh      Concentrated mesh network.
-  torus      Torus network.
-  bfly       Butterfly network.
+  ring              Ring network.
+  mesh              Mesh network.
+  mesh-credit       Single-flit credit-VC mesh network.
+  mesh-mflit        Multi-flit mesh network.
+  mesh-mflit-credit Multi-flit credit-VC mesh network.
+  cmesh             Concentrated mesh network.
+  torus             Torus network.
+  bfly              Butterfly network.
+  reqresp-xbar      Request/Response crossbar network.
+  reqresp-mesh      Request/Response 2-VC credit mesh network.
 ''' )
     p.add_argument( 'topology' )
     topo = p.parse_args( sys.argv[2:3] ).topology

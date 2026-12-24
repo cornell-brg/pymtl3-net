@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 778 148" width="778" height="148">
+  <title>PyMTL3-Net Logo</title>
+  <desc>Cornell-CSL and Batten-style logo combining the PyMTL3 IC die mark with a 3-router dual-rail credit-VC on-chip network spelling NET.</desc>
+  <defs>
+    <!-- Feathered Inkscape dart arrowheads: refX=4.0 cleanly encloses <=2.0px strokes (tip overhang = 5.04px) -->
+    <marker id="arr-blk" viewBox="0 0 10 8" refX="4.0" refY="4.0"
+            markerWidth="9.0" markerHeight="7.2" orient="auto"
+            markerUnits="userSpaceOnUse">
+      <path d="M 0 0.8 L 9.6 4.0 L 0 7.2 L 2.4 4.0 Z" fill="#000000"/>
+    </marker>
+    <marker id="arr-blu" viewBox="0 0 10 8" refX="4.0" refY="4.0"
+            markerWidth="8.5" markerHeight="6.8" orient="auto"
+            markerUnits="userSpaceOnUse">
+      <path d="M 0 0.8 L 9.6 4.0 L 0 7.2 L 2.4 4.0 Z" fill="#4588d6"/>
+    </marker>
+  </defs>
+
+  <!-- Pure white canvas -->
+  <rect x="0" y="0" width="778" height="148" fill="#ffffff"/>
+
+  <!-- =================================================================== -->
+  <!-- LEFT: Cornell-CSL Style "PyMTL" + Carnelian Red IC Die ("3")        -->
+  <!-- =================================================================== -->
+  <g id="pymtl3-mark">
+    <text x="254" y="124" text-anchor="end"
+          font-family="Helvetica, Arial, sans-serif" font-size="84"
+          font-weight="700" letter-spacing="-2" fill="#000000">PyMT</text>
+
+    <!-- Geometric 'L' aligned to PyMT cap height cradling the IC die -->
+    <path fill="#000000"
+          d="M 261 63 L 276 63 L 276 110 L 317 110 L 317 124 L 261 124 Z"/>
+
+    <!-- Cornell-CSL Carnelian Red (#b31b1b) IC Die -->
+    <rect x="282" y="50" width="56" height="54" rx="6" fill="#b31b1b"/>
+    <text x="310" y="91" text-anchor="middle"
+          font-family="Helvetica, Arial, sans-serif" font-size="40"
+          font-weight="700" fill="#ffffff">3</text>
+
+    <!-- Top IC pins (4) -->
+    <rect x="284" y="34" width="9" height="12" fill="#b31b1b"/>
+    <rect x="298" y="34" width="9" height="12" fill="#b31b1b"/>
+    <rect x="312" y="34" width="9" height="12" fill="#b31b1b"/>
+    <rect x="326" y="34" width="9" height="12" fill="#b31b1b"/>
+
+    <!-- Right IC pins (4) -->
+    <rect x="342" y="52" width="12" height="9" fill="#b31b1b"/>
+    <rect x="342" y="66" width="12" height="9" fill="#b31b1b"/>
+    <rect x="342" y="80" width="12" height="9" fill="#b31b1b"/>
+    <rect x="342" y="94" width="12" height="9" fill="#b31b1b"/>
+
+    <!-- Bottom-right IC pins alongside the foot of 'L' (2) -->
+    <rect x="322" y="110" width="10" height="14" fill="#b31b1b"/>
+    <rect x="336" y="110" width="10" height="14" fill="#b31b1b"/>
+
+    <!-- Subtle hyphen separator (centerline y=90.5 matching black flit rail!) -->
+    <rect x="367" y="88" width="14" height="5" rx="1" fill="#8c8c8c"/>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- WIRES LAYER (painted BEFORE routers -> zero border overpaint notch!) -->
+  <!-- =================================================================== -->
+  <g id="wires">
+    <!-- Black Flit Ring (sw=2.0, main axis y=90.5 aligned to hyphen!) -->
+    <!-- N -> E (stops 6px short of x=522 -> tip kisses outer edge x=521!) -->
+    <line x1="486" y1="90.5" x2="516" y2="90.5"
+          stroke="#000000" stroke-width="2.0" marker-end="url(#arr-blk)"/>
+    <!-- E -> T -->
+    <line x1="586" y1="90.5" x2="616" y2="90.5"
+          stroke="#000000" stroke-width="2.0" marker-end="url(#arr-blk)"/>
+    <!-- T -> egress (tip at 740.04) with ring wrap junction dot at x=712 -->
+    <line x1="686" y1="90.5" x2="735" y2="90.5"
+          stroke="#000000" stroke-width="2.0" marker-end="url(#arr-blk)"/>
+    <circle cx="712" cy="90.5" r="3.2" fill="#000000"/>
+    <!-- Outer Black Flit Wraparound: T (712,90.5) -> (712,33) -> (396,33) -> (396,90.5) -> N -->
+    <path d="M 712 90.5 L 712 33 L 396 33 L 396 90.5 L 416 90.5"
+          fill="none" stroke="#000000" stroke-width="2.0" marker-end="url(#arr-blk)"/>
+
+    <!-- Blue Credit-Return Ring (sw=1.75, upper parallel rail y=73.5, 0 crossings!) -->
+    <!-- E -> N (stops 5.8px short of x=486 outer wall x=487 -> tip kisses x=487!) -->
+    <line x1="522" y1="73.5" x2="491.8" y2="73.5"
+          stroke="#4588d6" stroke-width="1.75" marker-end="url(#arr-blu)"/>
+    <!-- T -> E -->
+    <line x1="622" y1="73.5" x2="591.8" y2="73.5"
+          stroke="#4588d6" stroke-width="1.75" marker-end="url(#arr-blu)"/>
+    <!-- Nested Inner Blue Credit Wraparound: N (422,73.5) -> (406,73.5) -> (406,43) -> (702,43) -> (702,73.5) -> T -->
+    <path d="M 422 73.5 L 406 73.5 L 406 43 L 702 43 L 702 73.5 L 691.8 73.5"
+          fill="none" stroke="#4588d6" stroke-width="1.75" marker-end="url(#arr-blu)"/>
+  </g>
+
+  <!-- =================================================================== -->
+  <!-- ROUTERS LAYER: 3 Blue A/D NoC Routers Spelling "NET" + 2-VC Buffers -->
+  <!-- =================================================================== -->
+  <g id="routers">
+    <!-- Router 1: N (x=422..486, y=58..124, cx=454) -->
+    <g id="router-N">
+      <rect x="422" y="58" width="64" height="66"
+            fill="#e8f6ff" stroke="#004455" stroke-width="2.0"/>
+      <rect x="433" y="107.5" width="21" height="9.5"
+            fill="#ccf59f" stroke="#2b5400" stroke-width="1.3"/>
+      <rect x="454" y="107.5" width="21" height="9.5"
+            fill="#ccf59f" stroke="#2b5400" stroke-width="1.3"/>
+      <text x="454" y="95.5" text-anchor="middle"
+            font-family="Helvetica, Arial, sans-serif" font-size="35"
+            font-weight="700" fill="#000000">N</text>
+    </g>
+
+    <!-- Router 2: E (x=522..586, y=58..124, cx=554) -->
+    <g id="router-E">
+      <rect x="522" y="58" width="64" height="66"
+            fill="#e8f6ff" stroke="#004455" stroke-width="2.0"/>
+      <rect x="533" y="107.5" width="21" height="9.5"
+            fill="#ccf59f" stroke="#2b5400" stroke-width="1.3"/>
+      <rect x="554" y="107.5" width="21" height="9.5"
+            fill="#ccf59f" stroke="#2b5400" stroke-width="1.3"/>
+      <text x="554" y="95.5" text-anchor="middle"
+            font-family="Helvetica, Arial, sans-serif" font-size="35"
+            font-weight="700" fill="#000000">E</text>
+    </g>
+
+    <!-- Router 3: T (x=622..686, y=58..124, cx=654) -->
+    <g id="router-T">
+      <rect x="622" y="58" width="64" height="66"
+            fill="#e8f6ff" stroke="#004455" stroke-width="2.0"/>
+      <rect x="633" y="107.5" width="21" height="9.5"
+            fill="#ccf59f" stroke="#2b5400" stroke-width="1.3"/>
+      <rect x="654" y="107.5" width="21" height="9.5"
+            fill="#ccf59f" stroke="#2b5400" stroke-width="1.3"/>
+      <text x="654" y="95.5" text-anchor="middle"
+            font-family="Helvetica, Arial, sans-serif" font-size="35"
+            font-weight="700" fill="#000000">T</text>
+    </g>
+  </g>
+
+  <!-- Complete 3-way semantic color key centered on exact midpoint x=554 -->
+  <text x="554" y="23" text-anchor="middle" xml:space="preserve"
+        font-family="'Times New Roman', Times, serif" font-size="14"
+        fill="#000000">flit<tspan fill="#666666"> · </tspan><tspan fill="#4588d6">credit</tspan><tspan fill="#666666"> · </tspan><tspan fill="#2b5400">VC</tspan></text>
+</svg>

@@ -5,7 +5,7 @@ sim_utils.py
 Utility functions for pyocn script.
 
 Author: Yanghui Ou
-  Date: Sep 24, 2019; Dec 6, 2026
+  Date: Sep 24, 2019; Dec 23, 2026
 
 """
 import argparse
@@ -25,7 +25,11 @@ sys.path.insert(0, os.path.dirname( os.path.dirname( os.path.abspath(__file__) )
 from pymtl3_net.bflynet import BflyNetworkRTL
 from pymtl3_net.cmeshnet import CMeshNetworkRTL
 from pymtl3_net.meshnet import (
-  MeshNetworkCL, MeshNetworkRTL, MeshNetworkMflitRTL,
+  MeshNetworkCL,
+  MeshNetworkCreditRTL,
+  MeshNetworkMflitCreditRTL,
+  MeshNetworkMflitRTL,
+  MeshNetworkRTL,
 )
 from pymtl3_net.ocnlib.ifcs.packets import (mk_bfly_pkt, mk_cmesh_pkt, mk_mesh_pkt,
                                     mk_ring_pkt)
@@ -34,6 +38,12 @@ from pymtl3_net.ocnlib.sim.CLNetWrapper import CLNetWrapper
 from pymtl3 import *
 from pymtl3.passes.backends.verilog import VerilogTranslationPass
 from pymtl3.passes import VcdGenerationPass
+from pymtl3_net.reqresp import (
+  DstLogicAddrSlice,
+  DstLogicSingleResp,
+  ReqRespMeshRTL,
+  ReqRespXbarRTL,
+)
 from pymtl3_net.ringnet import RingNetworkCL, RingNetworkRTL
 from pymtl3_net.torusnet import TorusNetworkCL, TorusNetworkRTL
 
@@ -101,6 +111,92 @@ def _add_mesh_mflit_arg( p ):
   p.add_argument(
     '--opaque-nbits', type=int, default=8, metavar='',
     help='Bitwidth of opaque field in header. Default is 8.',
+  )
+
+#-------------------------------------------------------------------------
+# _add_mesh_credit_arg / _add_mesh_mflit_credit_arg
+#-------------------------------------------------------------------------
+
+def _add_mesh_credit_arg( p ):
+  _add_mesh_arg( p )
+  p.add_argument(
+    '--vc', type=int, default=2, metavar='',
+    help='Number of virtual channels. Default is 2.',
+  )
+  p.add_argument(
+    '--credit-line', type=int, default=2, metavar='',
+    help='Per-VC credit buffer depth. Default is 2.',
+  )
+
+def _add_mesh_mflit_credit_arg( p ):
+  _add_mesh_mflit_arg( p )
+  p.add_argument(
+    '--vc', type=int, default=2, metavar='',
+    help='Number of virtual channels. Default is 2.',
+  )
+  p.add_argument(
+    '--credit-line', type=int, default=2, metavar='',
+    help='Per-VC credit buffer depth. Default is 2.',
+  )
+
+#-------------------------------------------------------------------------
+# _add_reqresp_xbar_arg / _add_reqresp_mesh_arg
+#-------------------------------------------------------------------------
+
+def _add_reqresp_xbar_arg( p ):
+  p.add_argument(
+    '--num-requesters', type=int, default=2, metavar='',
+    help='Number of requester (minion) ports. Default is 2.',
+  )
+  p.add_argument(
+    '--num-responders', type=int, default=2, metavar='',
+    help='Number of responder (master) ports. Default is 2.',
+  )
+  p.add_argument(
+    '--max-req-in-flight', type=int, default=4, metavar='',
+    help='Max outstanding requests per requester. Default is 4.',
+  )
+  p.add_argument(
+    '--in-order', action='store_true',
+    help='Enable strict FIFO response reordering via ReorderBufferRTL.',
+  )
+  p.add_argument(
+    '--phit-nbits', type=int, default=None, metavar='',
+    help='Multi-flit phit width in bits (omit for single-flit).',
+  )
+  p.add_argument(
+    '--data-nbits', type=int, default=32, metavar='',
+    help='Request/response data payload width in bits. Default is 32.',
+  )
+
+def _add_reqresp_mesh_arg( p ):
+  p.add_argument( '--ncols', type=int, default=2, metavar='',
+                  help='Number of columns.' )
+  p.add_argument( '--nrows', type=int, default=2, metavar='',
+                  help='Number of rows.' )
+  p.add_argument(
+    '--max-req-in-flight', type=int, default=4, metavar='',
+    help='Max outstanding requests per requester. Default is 4.',
+  )
+  p.add_argument(
+    '--in-order', action='store_true',
+    help='Enable strict FIFO response reordering via ReorderBufferRTL.',
+  )
+  p.add_argument(
+    '--phit-nbits', type=int, default=None, metavar='',
+    help='Multi-flit phit width in bits (omit for single-flit).',
+  )
+  p.add_argument(
+    '--credit-line', type=int, default=2, metavar='',
+    help='Per-VC credit buffer depth. Default is 2.',
+  )
+  p.add_argument(
+    '--channel-lat', type=int, default=0, metavar='',
+    help='Channel latency in cycles. 0 means combinational channel.',
+  )
+  p.add_argument(
+    '--data-nbits', type=int, default=32, metavar='',
+    help='Request/response data payload width in bits. Default is 32.',
   )
 
 #-------------------------------------------------------------------------
@@ -222,6 +318,135 @@ def _mk_mesh_mflit_net( opts ):
   net = MeshNetworkMflitRTL( Hdr, Pos, ncols, nrows )
   if ncols * nrows > 1:
     net.set_param( 'top.channels*.construct', latency=channel_lat )
+  return net
+
+#-------------------------------------------------------------------------
+# _mk_mesh_credit_net / _mk_mesh_mflit_credit_net
+#-------------------------------------------------------------------------
+
+def _mk_mesh_credit_net( opts ):
+  if hasattr( opts, 'cl' ) and opts.cl:
+    raise ValueError(
+      'CL model is not supported for mesh-credit topology.'
+    )
+
+  ncols       = opts.ncols
+  nrows       = opts.nrows
+  vc          = opts.vc
+  credit_line = opts.credit_line
+  channel_bw  = opts.channel_bw
+  channel_lat = opts.channel_lat
+
+  Pos = mk_mesh_pos( ncols, nrows )
+  Pkt = mk_mesh_pkt( ncols, nrows, vc=1, payload_nbits=channel_bw )
+  net = MeshNetworkCreditRTL(
+    Pkt, Pos, ncols=ncols, nrows=nrows,
+    vc=vc, credit_line=credit_line,
+  )
+  if ncols * nrows > 1:
+    net.set_param( 'top.channels*.construct', latency=channel_lat )
+  return net
+
+def _mk_mesh_mflit_credit_net( opts ):
+  if hasattr( opts, 'cl' ) and opts.cl:
+    raise ValueError(
+      'CL model is not supported for mesh-mflit-credit topology.'
+    )
+
+  ncols        = opts.ncols
+  nrows        = opts.nrows
+  vc           = opts.vc
+  credit_line  = opts.credit_line
+  channel_bw   = opts.channel_bw
+  channel_lat  = opts.channel_lat
+  opaque_nbits = getattr( opts, 'opaque_nbits', 8 )
+  plen_nbits   = getattr( opts, 'plen_nbits',   8 )
+
+  Pos = mk_mesh_pos( ncols, nrows )
+  Hdr = _mk_mesh_mflit_header(
+    ncols, nrows, channel_bw, opaque_nbits, plen_nbits
+  )
+  net = MeshNetworkMflitCreditRTL(
+    Hdr, Pos, ncols=ncols, nrows=nrows,
+    vc=vc, credit_line=credit_line,
+  )
+  if ncols * nrows > 1:
+    net.set_param( 'top.channels*.construct', latency=channel_lat )
+  return net
+
+#-------------------------------------------------------------------------
+# _mk_reqresp_types / _mk_reqresp_xbar_net / _mk_reqresp_mesh_net
+#-------------------------------------------------------------------------
+
+@lru_cache( maxsize=None )
+def _mk_reqresp_types( num_req, num_resp, max_infl, data_nbits ):
+  src_nbits  = 0 if num_req  == 1 else clog2( num_req  )
+  idx_nbits  = 0 if max_infl == 1 else clog2( max_infl )
+  dst_nbits  = 1 if num_resp == 1 else clog2( num_resp )
+  tag_nbits  = max( 8,  src_nbits + idx_nbits )
+  addr_nbits = max( 16, 6 + dst_nbits )
+
+  ReqT = mk_bitstruct(
+    f'ReqRespCliReq_{tag_nbits}_{addr_nbits}_{data_nbits}',
+    {
+      'opaque' : mk_bits( tag_nbits  ),
+      'addr'   : mk_bits( addr_nbits ),
+      'data'   : mk_bits( data_nbits ),
+    },
+  )
+  RespT = mk_bitstruct(
+    f'ReqRespCliResp_{tag_nbits}_{data_nbits}',
+    {
+      'opaque' : mk_bits( tag_nbits  ),
+      'data'   : mk_bits( data_nbits ),
+    },
+  )
+  return ReqT, RespT
+
+def _mk_reqresp_xbar_net( opts ):
+  if hasattr( opts, 'cl' ) and opts.cl:
+    raise ValueError(
+      'CL model is not supported for reqresp-xbar topology.'
+    )
+
+  nreq     = opts.num_requesters
+  nresp    = opts.num_responders
+  max_infl = opts.max_req_in_flight
+  ReqT, RespT = _mk_reqresp_types( nreq, nresp, max_infl, opts.data_nbits )
+  DstT = DstLogicSingleResp if nresp == 1 else DstLogicAddrSlice
+  return ReqRespXbarRTL(
+    ReqT, RespT, nreq, nresp,
+    max_req_in_flight=max_infl,
+    in_order=opts.in_order,
+    DstLogicT=DstT,
+    phit_nbits=opts.phit_nbits,
+  )
+
+def _mk_reqresp_mesh_net( opts ):
+  if hasattr( opts, 'cl' ) and opts.cl:
+    raise ValueError(
+      'CL model is not supported for reqresp-mesh topology.'
+    )
+
+  ncols    = opts.ncols
+  nrows    = opts.nrows
+  nterm    = ncols * nrows
+  max_infl = opts.max_req_in_flight
+  ReqT, RespT = _mk_reqresp_types(
+    nterm, nterm, max_infl, opts.data_nbits
+  )
+  DstT = DstLogicSingleResp if nterm == 1 else DstLogicAddrSlice
+  net  = ReqRespMeshRTL(
+    ReqT, RespT, ncols=ncols, nrows=nrows,
+    max_req_in_flight=max_infl,
+    in_order=opts.in_order,
+    DstLogicT=DstT,
+    phit_nbits=opts.phit_nbits,
+    credit_line=opts.credit_line,
+  )
+  if nterm > 1:
+    net.set_param( 'top.net.channels*.construct',
+                   latency=opts.channel_lat )
   return net
 
 #-------------------------------------------------------------------------
@@ -497,42 +722,58 @@ def _gen_bfly_pkt( opts, timestamp, src_id ):
 # dictionaries
 #-------------------------------------------------------------------------
 
-_mflit_topos = { 'mesh-mflit' }
+_mflit_topos     = { 'mesh-mflit',  'mesh-mflit-credit' }
+_credit_vc_topos = { 'mesh-credit', 'mesh-mflit-credit' }
+_reqresp_topos   = { 'reqresp-xbar', 'reqresp-mesh' }
 
 _net_arg_dict = {
-  'mesh'       : _add_mesh_arg,
-  'mesh-mflit' : _add_mesh_mflit_arg,
-  'ring'       : _add_ring_arg,
-  'torus'      : _add_torus_arg,
-  'cmesh'      : _add_cmesh_arg,
-  'bfly'       : _add_bfly_arg,
+  'mesh'              : _add_mesh_arg,
+  'mesh-credit'       : _add_mesh_credit_arg,
+  'mesh-mflit'        : _add_mesh_mflit_arg,
+  'mesh-mflit-credit' : _add_mesh_mflit_credit_arg,
+  'ring'              : _add_ring_arg,
+  'torus'             : _add_torus_arg,
+  'cmesh'             : _add_cmesh_arg,
+  'bfly'              : _add_bfly_arg,
+  'reqresp-xbar'      : _add_reqresp_xbar_arg,
+  'reqresp-mesh'      : _add_reqresp_mesh_arg,
 }
 
 _net_inst_dict = {
-  'mesh'       : _mk_mesh_net,
-  'mesh-mflit' : _mk_mesh_mflit_net,
-  'ring'       : _mk_ring_net,
-  'torus'      : _mk_torus_net,
-  'cmesh'      : _mk_cmesh_net,
-  'bfly'       : _mk_bfly_net,
+  'mesh'              : _mk_mesh_net,
+  'mesh-credit'       : _mk_mesh_credit_net,
+  'mesh-mflit'        : _mk_mesh_mflit_net,
+  'mesh-mflit-credit' : _mk_mesh_mflit_credit_net,
+  'ring'              : _mk_ring_net,
+  'torus'             : _mk_torus_net,
+  'cmesh'             : _mk_cmesh_net,
+  'bfly'              : _mk_bfly_net,
+  'reqresp-xbar'      : _mk_reqresp_xbar_net,
+  'reqresp-mesh'      : _mk_reqresp_mesh_net,
 }
 
 _net_nports_dict = {
-  'mesh'       : lambda opts: opts.ncols * opts.nrows,
-  'mesh-mflit' : lambda opts: opts.ncols * opts.nrows,
-  'ring'       : lambda opts: opts.nterminals,
-  'torus'      : lambda opts: opts.ncols * opts.nrows,
-  'cmesh'      : lambda opts: opts.ncols * opts.nrows * opts.nterminals_each,
-  'bfly'       : lambda opts: opts.kary ** opts.nfly,
+  'mesh'              : lambda opts: opts.ncols * opts.nrows,
+  'mesh-credit'       : lambda opts: opts.ncols * opts.nrows,
+  'mesh-mflit'        : lambda opts: opts.ncols * opts.nrows,
+  'mesh-mflit-credit' : lambda opts: opts.ncols * opts.nrows,
+  'ring'              : lambda opts: opts.nterminals,
+  'torus'             : lambda opts: opts.ncols * opts.nrows,
+  'cmesh'             : lambda opts: opts.ncols * opts.nrows * opts.nterminals_each,
+  'bfly'              : lambda opts: opts.kary ** opts.nfly,
+  'reqresp-xbar'      : lambda opts: opts.num_requesters,
+  'reqresp-mesh'      : lambda opts: opts.ncols * opts.nrows,
 }
 
 _pkt_gen_dict = {
-  'mesh'       : _gen_mesh_pkt,
-  'mesh-mflit' : _gen_mesh_mflit_pkt,
-  'ring'       : _gen_ring_pkt,
-  'torus'      : _gen_torus_pkt,
-  'cmesh'      : _gen_cmesh_pkt,
-  'bfly'       : _gen_bfly_pkt,
+  'mesh'              : _gen_mesh_pkt,
+  'mesh-credit'       : _gen_mesh_pkt,
+  'mesh-mflit'        : _gen_mesh_mflit_pkt,
+  'mesh-mflit-credit' : _gen_mesh_mflit_pkt,
+  'ring'              : _gen_ring_pkt,
+  'torus'             : _gen_torus_pkt,
+  'cmesh'             : _gen_cmesh_pkt,
+  'bfly'              : _gen_bfly_pkt,
 }
 
 #-------------------------------------------------------------------------
@@ -601,6 +842,158 @@ class SimResult:
     )
 
 #-------------------------------------------------------------------------
+# _sim_reqresp
+#-------------------------------------------------------------------------
+
+def _sim_reqresp( topo, opts ):
+  nreq     = ( opts.num_requesters if topo == 'reqresp-xbar'
+               else opts.ncols * opts.nrows )
+  nresp    = ( opts.num_responders if topo == 'reqresp-xbar'
+               else opts.ncols * opts.nrows )
+  max_infl = opts.max_req_in_flight
+  ReqT, RespT = _mk_reqresp_types( nreq, nresp, max_infl, opts.data_nbits )
+  TagT        = ReqT.get_field_type( 'opaque' )
+  DataT       = ReqT.get_field_type( 'data'   )
+
+  vprint( f' - instantiating {topo} ({nreq} req x {nresp} resp)' )
+  net = mk_net_inst( topo, opts )
+
+  if opts.dump_vcd:
+    vprint( ' - enabling vcd dumping' )
+    net.set_metadata(
+      VcdGenerationPass.vcd_file_name, f'{topo}-{nreq}-test'
+    )
+
+  vprint( f' - elaborating {topo}' )
+  net.elaborate()
+  net.apply( DefaultPassGroup() )
+
+  vprint( ' - resetting network' )
+  net.sim_reset()
+  net.sim_tick()
+
+  src_q  = [ deque() for _ in range( nreq  ) ]
+  resp_q = [ deque() for _ in range( nresp ) ]
+  seq    = [ 0       for _ in range( nreq  ) ]
+
+  warmup_ncycles   = opts.warmup_ncycles
+  measure_npackets = opts.measure_npackets * 2
+  timeout_ncycles  = opts.timeout_ncycles
+  injection_rate   = opts.injection_rate
+
+  ncycles         = 0
+  total_generated = 0
+  mpkt_generated  = 0
+  mpkt_received   = 0
+  total_received  = 0
+  total_latency   = 0
+
+  for i in range( nreq ):
+    net.minion[i].resp.rdy @= 1
+
+  start_time = time.monotonic()
+
+  while True:
+    # Generate requests into per-requester source queues
+    for i in range( nreq ):
+      if randint( 1, 100 ) <= injection_rate:
+        if ncycles <= warmup_ncycles:
+          ts = 0
+        elif mpkt_generated < measure_npackets:
+          ts = ncycles
+          mpkt_generated += 1
+        else:
+          ts = 0
+
+        bank = _gen_dst_id( opts.pattern, nresp, i % nresp )
+        tag  = TagT( seq[i], trunc_int=True )
+        seq[i] += 1
+        addr = ( bank << 6 ) | ( i & 0x3f )
+        req  = ReqT( tag, addr, DataT( ts, trunc_int=True ) )
+        src_q[i].append( req )
+        total_generated += 1
+
+    # Drive minion.req and master.req.rdy / master.resp
+    for i in range( nreq ):
+      if src_q[i]:
+        net.minion[i].req.msg @= src_q[i][0]
+        net.minion[i].req.val @= 1
+      else:
+        net.minion[i].req.val @= 0
+
+    for j in range( nresp ):
+      net.master[j].req.rdy @= int( len( resp_q[j] ) < 64 )
+      if resp_q[j]:
+        net.master[j].resp.msg @= resp_q[j][0]
+        net.master[j].resp.val @= 1
+      else:
+        net.master[j].resp.val @= 0
+
+    net.sim_eval_combinational()
+
+    # Observe handshakes
+    for i in range( nreq ):
+      if net.minion[i].req.val and net.minion[i].req.rdy:
+        src_q[i].popleft()
+      if net.minion[i].resp.val:
+        total_received += 1
+        ts = int( net.minion[i].resp.msg.data )
+        if ts > 0:
+          total_latency += ( ncycles - ts )
+          mpkt_received += 1
+
+    new_resps = []
+    for j in range( nresp ):
+      if net.master[j].resp.val and net.master[j].resp.rdy:
+        resp_q[j].popleft()
+      if net.master[j].req.val and net.master[j].req.rdy:
+        m_req = net.master[j].req.msg
+        new_resps.append(
+          ( j, RespT( int( m_req.opaque ), int( m_req.data ) ) )
+        )
+
+    for j, r in new_resps:
+      resp_q[j].append( r )
+
+    if ( mpkt_received >= opts.measure_npackets and
+         mpkt_generated == measure_npackets ):
+      elapsed_time = time.monotonic() - start_time
+      avg_lat = ( float( total_latency ) / mpkt_received
+                  if mpkt_received > 0 else 0.0 )
+      return SimResult(
+        injection_rate=injection_rate,
+        avg_latency=avg_lat,
+        total_generated=total_generated,
+        mpkt_received=mpkt_received,
+        total_received=total_received,
+        sim_ncycles=ncycles,
+        elapsed_time=elapsed_time,
+        timeout=False,
+      )
+
+    elif ncycles >= timeout_ncycles:
+      elapsed_time = time.monotonic() - start_time
+      avg_lat = ( float( total_latency ) / mpkt_received
+                  if mpkt_received > 0 else 0.0 )
+      vprint( ' - TIMEOUT!' )
+      return SimResult(
+        injection_rate=injection_rate,
+        avg_latency=avg_lat,
+        total_generated=total_generated,
+        mpkt_received=mpkt_received,
+        total_received=total_received,
+        sim_ncycles=ncycles,
+        elapsed_time=elapsed_time,
+        timeout=True,
+      )
+
+    if opts.trace:
+      print( f'{ncycles:3}: {net.line_trace()}' )
+
+    net.sim_tick()
+    ncycles += 1
+
+#-------------------------------------------------------------------------
 # net_simulate
 #-------------------------------------------------------------------------
 # TODO: dump vcd
@@ -609,10 +1002,15 @@ def net_simulate( topo, opts ):
   if not topo in _net_arg_dict:
     raise Exception( f'Unknown network topology {topo}' )
 
+  if topo in _reqresp_topos:
+    return _sim_reqresp( topo, opts )
+
   # Metadata
-  nports   = get_nports( topo, opts )
-  p_type   = mk_bits( opts.channel_bw )
-  is_mflit = topo in _mflit_topos
+  nports       = get_nports( topo, opts )
+  p_type       = mk_bits( opts.channel_bw )
+  is_mflit     = topo in _mflit_topos
+  is_credit_vc = topo in _credit_vc_topos
+  vc           = opts.vc if is_credit_vc else 1
 
   if is_mflit:
     Hdr = _mk_mesh_mflit_header(
@@ -620,8 +1018,12 @@ def net_simulate( topo, opts ):
       getattr( opts, 'opaque_nbits', 8 ),
       getattr( opts, 'plen_nbits',   8 ),
     )
-    rx_rem      = [ 0 for _ in range( nports ) ]
-    rx_ts       = [ 0 for _ in range( nports ) ]
+    if is_credit_vc:
+      rx_rem = [ [ 0 for _ in range( vc ) ] for _ in range( nports ) ]
+      rx_ts  = [ [ 0 for _ in range( vc ) ] for _ in range( nports ) ]
+    else:
+      rx_rem = [ 0 for _ in range( nports ) ]
+      rx_ts  = [ 0 for _ in range( nports ) ]
     mflit_tx_ts = defaultdict( deque )
 
   # Instantiate network instance
@@ -629,7 +1031,10 @@ def net_simulate( topo, opts ):
   net = mk_net_inst( topo, opts )
 
   # Infinite source queues
-  src_q = [ deque() for _ in range( nports ) ]
+  if is_credit_vc:
+    src_q = [ [ deque() for _ in range( vc ) ] for _ in range( nports ) ]
+  else:
+    src_q = [ deque() for _ in range( nports ) ]
 
   if opts.dump_vcd:
     vprint( f' - enabling vcd dumping' )
@@ -665,7 +1070,11 @@ def net_simulate( topo, opts ):
   mpkt_injected   = 0
 
   for i in range( nports ):
-    net.send[i].rdy @= 1 # Always ready
+    if is_credit_vc:
+      for v in range( vc ):
+        net.send[i][v].rdy @= 1
+    else:
+      net.send[i].rdy @= 1 # Always ready
 
   # Run simulation
 
@@ -700,7 +1109,19 @@ def net_simulate( topo, opts ):
           pkt        = _pkt_gen_dict[ topo ]( opts, p_type(0), i )
 
         total_generated += 1
-        if is_mflit:
+        if is_credit_vc:
+          v = randint( 0, vc - 1 )
+          if is_mflit:
+            hdr = Hdr.from_bits( pkt[0] )
+            key = ( v, hdr.src_x.uint(), hdr.src_y.uint(),
+                    hdr.dst_x.uint(), hdr.dst_y.uint() )
+            mflit_tx_ts[ key ].append( ncycles if is_measure else 0 )
+            src_q[i][v].append( ( pkt[0], is_measure ) )
+            for flit in pkt[1:]:
+              src_q[i][v].append( ( flit, False ) )
+          else:
+            src_q[i][v].append( pkt )
+        elif is_mflit:
           hdr = Hdr.from_bits( pkt[0] )
           key = ( hdr.src_x.uint(), hdr.src_y.uint(),
                   hdr.dst_x.uint(), hdr.dst_y.uint() )
@@ -714,7 +1135,16 @@ def net_simulate( topo, opts ):
     # Drive all input ports independent of rdy
 
     for i in range( nports ):
-      if len( src_q[i] ) > 0:
+      if is_credit_vc:
+        for v in range( vc ):
+          if len( src_q[i][v] ) > 0:
+            net.recv[i][v].msg @= (
+              src_q[i][v][0][0] if is_mflit else src_q[i][v][0]
+            )
+            net.recv[i][v].val @= 1
+          else:
+            net.recv[i][v].val @= 0
+      elif len( src_q[i] ) > 0:
         net.recv[i].msg @= src_q[i][0][0] if is_mflit else src_q[i][0]
         net.recv[i].val @= 1
       else:
@@ -727,46 +1157,90 @@ def net_simulate( topo, opts ):
     # Observe input and output handshakes
 
     for i in range( nports ):
-      if net.recv[i].val and net.recv[i].rdy:
-        if is_mflit:
-          _, is_measure_head = src_q[i].popleft()
-          if is_measure_head:
-            mpkt_injected += 1
-        else:
-          recv_pkt = src_q[i].popleft()
-          if int( recv_pkt.payload ) > 0:
-            mpkt_injected += 1
-
-      if net.send[i].val:
-        if is_mflit:
-          if rx_rem[i] == 0:
-            hdr  = Hdr.from_bits( net.send[i].msg )
-            plen = hdr.plen.uint()
-            key  = ( hdr.src_x.uint(), hdr.src_y.uint(),
-                     hdr.dst_x.uint(), hdr.dst_y.uint() )
-            assert i == hdr.dst_y.uint() * opts.ncols + hdr.dst_x.uint()
-            tx_ts = mflit_tx_ts[ key ].popleft()
-            if plen == 0:
-              total_received += 1
-              if tx_ts > 0:
-                total_latency += ( ncycles - tx_ts )
-                mpkt_received += 1
+      if is_credit_vc:
+        for v in range( vc ):
+          if net.recv[i][v].val and net.recv[i][v].rdy:
+            if is_mflit:
+              _, is_measure_head = src_q[i][v].popleft()
+              if is_measure_head:
+                mpkt_injected += 1
             else:
-              rx_rem[i] = plen
-              rx_ts[i]  = tx_ts
-          else:
-            rx_rem[i] -= 1
-            if rx_rem[i] == 0:
+              recv_pkt = src_q[i][v].popleft()
+              if int( recv_pkt.payload ) > 0:
+                mpkt_injected += 1
+
+          if net.send[i][v].val:
+            if is_mflit:
+              if rx_rem[i][v] == 0:
+                hdr  = Hdr.from_bits( net.send[i][v].msg )
+                plen = hdr.plen.uint()
+                key  = ( v, hdr.src_x.uint(), hdr.src_y.uint(),
+                         hdr.dst_x.uint(), hdr.dst_y.uint() )
+                assert ( i == hdr.dst_y.uint() * opts.ncols +
+                              hdr.dst_x.uint() )
+                tx_ts = mflit_tx_ts[ key ].popleft()
+                if plen == 0:
+                  total_received += 1
+                  if tx_ts > 0:
+                    total_latency += ( ncycles - tx_ts )
+                    mpkt_received += 1
+                else:
+                  rx_rem[i][v] = plen
+                  rx_ts[i][v]  = tx_ts
+              else:
+                rx_rem[i][v] -= 1
+                if rx_rem[i][v] == 0:
+                  total_received += 1
+                  if rx_ts[i][v] > 0:
+                    total_latency += ( ncycles - rx_ts[i][v] )
+                    mpkt_received += 1
+            else:
               total_received += 1
-              if rx_ts[i] > 0:
-                total_latency += ( ncycles - rx_ts[i] )
+              if int( net.send[i][v].msg.payload ) > 0:
+                timestamp      = int( net.send[i][v].msg.payload )
+                total_latency += ( ncycles - timestamp )
                 mpkt_received += 1
-        else:
-          total_received += 1
-          if int( net.send[i].msg.payload ) > 0:
-            timestamp      = int( net.send[i].msg.payload )
-            total_latency += ( ncycles - timestamp )
-            mpkt_received += 1
+      else:
+        if net.recv[i].val and net.recv[i].rdy:
+          if is_mflit:
+            _, is_measure_head = src_q[i].popleft()
+            if is_measure_head:
+              mpkt_injected += 1
+          else:
+            recv_pkt = src_q[i].popleft()
+            if int( recv_pkt.payload ) > 0:
+              mpkt_injected += 1
+
+        if net.send[i].val:
+          if is_mflit:
+            if rx_rem[i] == 0:
+              hdr  = Hdr.from_bits( net.send[i].msg )
+              plen = hdr.plen.uint()
+              key  = ( hdr.src_x.uint(), hdr.src_y.uint(),
+                       hdr.dst_x.uint(), hdr.dst_y.uint() )
+              assert i == hdr.dst_y.uint() * opts.ncols + hdr.dst_x.uint()
+              tx_ts = mflit_tx_ts[ key ].popleft()
+              if plen == 0:
+                total_received += 1
+                if tx_ts > 0:
+                  total_latency += ( ncycles - tx_ts )
+                  mpkt_received += 1
+              else:
+                rx_rem[i] = plen
+                rx_ts[i]  = tx_ts
+            else:
+              rx_rem[i] -= 1
+              if rx_rem[i] == 0:
+                total_received += 1
+                if rx_ts[i] > 0:
+                  total_latency += ( ncycles - rx_ts[i] )
+                  mpkt_received += 1
+          else:
+            total_received += 1
+            if int( net.send[i].msg.payload ) > 0:
+              timestamp      = int( net.send[i].msg.payload )
+              total_latency += ( ncycles - timestamp )
+              mpkt_received += 1
 
     # Check finish
 
@@ -1034,6 +1508,102 @@ def gen_verilog( topo, opts ):
   os.system(f'mv {translated_top_module}__pickled.v {mod_name}.v')
 
 #-------------------------------------------------------------------------
+# _smoke_reqresp
+#-------------------------------------------------------------------------
+
+def _smoke_reqresp( topo, opts ):
+  nreq     = ( opts.num_requesters if topo == 'reqresp-xbar'
+               else opts.ncols * opts.nrows )
+  nresp    = ( opts.num_responders if topo == 'reqresp-xbar'
+               else opts.ncols * opts.nrows )
+  max_infl = opts.max_req_in_flight
+  ReqT, RespT = _mk_reqresp_types( nreq, nresp, max_infl, opts.data_nbits )
+
+  vprint( f' - instantiating {topo} ({nreq} req x {nresp} resp)' )
+  net = mk_net_inst( topo, opts )
+
+  if opts.dump_vcd:
+    vprint( ' - enabling vcd dumping' )
+    net.set_metadata(
+      VcdGenerationPass.vcd_file_name, f'{topo}-{nreq}-test'
+    )
+
+  vprint( f' - elaborating {topo}' )
+  net.elaborate()
+  net.apply( DefaultPassGroup() )
+  net.sim_reset()
+  net.sim_tick()
+
+  dst_bank = nresp - 1
+  reqs     = [
+    ReqT( 0xa5, ( dst_bank << 6 ) | 0x1, 0x1024 ),
+    ReqT( 0x5a, 0x2,                     0x2048 ),
+  ]
+  exp      = [ RespT( 0xa5, 0x1024 ), RespT( 0x5a, 0x2048 ) ]
+  resp_q   = [ deque() for _ in range( nresp ) ]
+  got      = []
+  tx_idx   = 0
+  ncycles  = 0
+
+  for i in range( nreq ):
+    net.minion[i].resp.rdy @= 1
+    if i > 0:
+      net.minion[i].req.val @= 0
+
+  while len( got ) < len( exp ) and ncycles < 1000:
+    if tx_idx < len( reqs ):
+      net.minion[0].req.msg @= reqs[ tx_idx ]
+      net.minion[0].req.val @= 1
+    else:
+      net.minion[0].req.val @= 0
+
+    for j in range( nresp ):
+      net.master[j].req.rdy @= 1
+      if resp_q[j]:
+        net.master[j].resp.msg @= resp_q[j][0]
+        net.master[j].resp.val @= 1
+      else:
+        net.master[j].resp.val @= 0
+
+    net.sim_eval_combinational()
+
+    if net.minion[0].req.val and net.minion[0].req.rdy:
+      tx_idx += 1
+    if net.minion[0].resp.val:
+      m_rp = net.minion[0].resp.msg
+      got.append( RespT( int( m_rp.opaque ), int( m_rp.data ) ) )
+
+    new_resps = []
+    for j in range( nresp ):
+      if net.master[j].resp.val and net.master[j].resp.rdy:
+        resp_q[j].popleft()
+      if net.master[j].req.val and net.master[j].req.rdy:
+        m_rq = net.master[j].req.msg
+        new_resps.append(
+          ( j, RespT( int( m_rq.opaque ), int( m_rq.data ) ) )
+        )
+    for j, r in new_resps:
+      resp_q[j].append( r )
+
+    if opts.trace:
+      print( f'{ncycles:3}: {net.line_trace()}' )
+    net.sim_tick()
+    ncycles += 1
+
+  ok = ( got == exp if opts.in_order
+         else sorted( got, key=lambda m: int( m.opaque ) ) ==
+              sorted( exp, key=lambda m: int( m.opaque ) ) )
+  if ok:
+    print( f' - [{_green}passed{_reset}]' )
+  else:
+    print( f' - [{_red}FAILED{_reset}]' )
+    sys.exit( 1 )
+
+  net.sim_tick()
+  net.sim_tick()
+  net.sim_tick()
+
+#-------------------------------------------------------------------------
 # smoke_test
 #-------------------------------------------------------------------------
 
@@ -1041,11 +1611,17 @@ def smoke_test( topo, opts ):
   if not topo in _net_arg_dict:
     raise Exception( f'Unknown network topology {topo}' )
 
+  if topo in _reqresp_topos:
+    _smoke_reqresp( topo, opts )
+    return
+
   # Metadata
-  nports   = get_nports( topo, opts )
-  p_type   = mk_bits( opts.channel_bw )
-  is_mflit = topo in _mflit_topos
-  is_cl    = getattr( opts, 'cl', False )
+  nports       = get_nports( topo, opts )
+  p_type       = mk_bits( opts.channel_bw )
+  is_mflit     = topo in _mflit_topos
+  is_credit_vc = topo in _credit_vc_topos
+  vc           = opts.vc if is_credit_vc else 1
+  is_cl        = getattr( opts, 'cl', False )
 
   # Instantiate network instance
   vprint( f' - instantiating {topo} with {nports} terminals')
@@ -1087,6 +1663,91 @@ def smoke_test( topo, opts ):
       ncycles += 1
 
     if recv_pkt is not None and recv_pkt.payload == p_type(1024):
+      print( f' - [{_green}passed{_reset}]' )
+    else:
+      print( f' - [{_red}FAILED{_reset}]' )
+      sys.exit( 1 )
+
+  elif is_credit_vc and is_mflit:
+    for i in range( nports ):
+      for v in range( vc ):
+        net.send[i][v].rdy @= 1
+
+    sent_flits = [
+      _pkt_gen_dict[ topo ]( pkt_opts, p_type( 1024 + v ), 0 )
+      for v in range( vc )
+    ]
+    recv_flits = [ [] for _ in range( vc ) ]
+    tx_idx     = [ 0  for _ in range( vc ) ]
+
+    while ( any( len( recv_flits[v] ) < len( sent_flits[v] )
+                 for v in range( vc ) ) and ncycles < max_cycles ):
+      for v in range( vc ):
+        if tx_idx[v] < len( sent_flits[v] ):
+          net.recv[0][v].msg @= sent_flits[v][ tx_idx[v] ]
+          net.recv[0][v].val @= 1
+        else:
+          net.recv[0][v].val @= 0
+
+      net.sim_eval_combinational()
+
+      for v in range( vc ):
+        if net.recv[0][v].val and net.recv[0][v].rdy:
+          tx_idx[v] += 1
+        if net.send[ nports - 1 ][v].val:
+          recv_flits[v].append( p_type( net.send[ nports - 1 ][v].msg ) )
+
+      if opts.trace:
+        print( f'{ncycles:3}: {net.line_trace()}' )
+      net.sim_tick()
+      ncycles += 1
+
+    for v in range( vc ):
+      net.recv[0][v].val @= 0
+
+    if recv_flits == sent_flits:
+      print( f' - [{_green}passed{_reset}]' )
+    else:
+      print( f' - [{_red}FAILED{_reset}]' )
+      sys.exit( 1 )
+
+  elif is_credit_vc:
+    for i in range( nports ):
+      for v in range( vc ):
+        net.send[i][v].rdy @= 1
+
+    sent_pkts = [
+      _pkt_gen_dict[ topo ]( pkt_opts, p_type( 1024 + v ), 0 )
+      for v in range( vc )
+    ]
+    sent_done = [ False for _ in range( vc ) ]
+    got_pld   = [ None  for _ in range( vc ) ]
+
+    while any( p is None for p in got_pld ) and ncycles < max_cycles:
+      for v in range( vc ):
+        if not sent_done[v]:
+          net.recv[0][v].msg @= sent_pkts[v]
+          net.recv[0][v].val @= 1
+        else:
+          net.recv[0][v].val @= 0
+
+      net.sim_eval_combinational()
+
+      for v in range( vc ):
+        if net.recv[0][v].val and net.recv[0][v].rdy:
+          sent_done[v] = True
+        if net.send[ nports - 1 ][v].val:
+          got_pld[v] = int( net.send[ nports - 1 ][v].msg.payload )
+
+      if opts.trace:
+        print( f'{ncycles:3}: {net.line_trace()}' )
+      net.sim_tick()
+      ncycles += 1
+
+    for v in range( vc ):
+      net.recv[0][v].val @= 0
+
+    if got_pld == [ 1024 + v for v in range( vc ) ]:
       print( f' - [{_green}passed{_reset}]' )
     else:
       print( f' - [{_red}FAILED{_reset}]' )
