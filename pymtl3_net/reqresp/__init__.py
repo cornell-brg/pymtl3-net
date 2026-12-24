@@ -3,4 +3,6 @@ from .msg_types import mk_net_msg
 from .RemapTableRTL import RemapTableRTL
 from .ReorderBufferRTL import ReorderBufferRTL
 from .ReqAdapterRTL import ReqAdapterRTL
+from .ReqRespMeshRTL import ReqRespMeshRTL
+from .ReqRespXbarRTL import ReqRespXbarRTL
 from .RespAdapterRTL import RespAdapterRTL

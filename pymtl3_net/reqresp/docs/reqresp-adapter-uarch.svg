@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+     viewBox="-3 -2 707 267" width="707" height="267" role="img">
+  <title>ReqAdapterRTL Tag Remapping and ReorderBufferRTL Microarchitecture</title>
+  <desc>Two-panel Batten-style microarchitecture showing (a) in-flight tag bit layout and ReqAdapterRTL datapath, and (b) ReorderBufferRTL pre-allocated circular FIFO.</desc>
+  <sodipodi:namedview pagecolor="#ffffff" bordercolor="#666666" inkscape:document-units="px" showgrid="true">
+    <inkscape:grid type="xygrid" spacingx="10" spacingy="10" empspacing="5" snapvisiblegridlinesonly="true"/>
+  </sodipodi:namedview>
+  <defs>
+    <marker id="arrow_000000_xs" viewBox="0 0 5.6 3.5" markerWidth="5.6" markerHeight="3.5" refX="5.4" refY="1.75" orient="auto" markerUnits="userSpaceOnUse">
+    <path d="M 0,0 L 5.6,1.75 L 0,3.5 L 1.34,1.75 Z" fill="#000000"/>
+  </marker>
+    <marker id="arrow_4588d6_xs" viewBox="0 0 5.6 3.5" markerWidth="5.6" markerHeight="3.5" refX="5.4" refY="1.75" orient="auto" markerUnits="userSpaceOnUse">
+    <path d="M 0,0 L 5.6,1.75 L 0,3.5 L 1.34,1.75 Z" fill="#4588d6"/>
+  </marker>
+  </defs>
+  <rect id="canvas-bg" x="-3" y="-2" width="707" height="267" fill="#ffffff" stroke="none"/>
+  <g id="layer-containers" inkscape:groupmode="layer" inkscape:label="Containers &amp; Frames">
+    <g id="cont_4" data-kind="container">
+    <rect x="42" y="82" width="276" height="156" fill="#ffffff" stroke="#004455" stroke-width="1.15"/>
+  </g>
+    <g id="cont_9" data-kind="container">
+    <rect x="384" y="16" width="312" height="222" fill="#ffffff" stroke="#2b5400" stroke-width="1.15"/>
+  </g>
+  </g>
+  <g id="layer-wires" inkscape:groupmode="layer" inkscape:label="Wires &amp; Buses">
+    <path d="M 6,135 L 164,135" fill="none" stroke="#000000" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <circle cx="68" cy="135" r="2" fill="#000000"/>
+    <path d="M 68,135 L 68,108 L 164,108" fill="none" stroke="#000000" stroke-width="0.9" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 68,135 L 68,178 L 84,178" fill="none" stroke="#4588d6" stroke-width="0.9" stroke-linejoin="miter" marker-end="url(#arrow_4588d6_xs)"/>
+    <path d="M 256,108 L 364,108" fill="none" stroke="#000000" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 256,135 L 364,135" fill="none" stroke="#000000" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 180,164 L 180,146" fill="none" stroke="#4588d6" stroke-width="0.9" stroke-linejoin="miter" marker-end="url(#arrow_4588d6_xs)"/>
+    <path d="M 364,221 L 288,221" fill="none" stroke="#000000" stroke-width="0.95" stroke-linejoin="miter"/>
+    <circle cx="288" cy="221" r="2" fill="#000000"/>
+    <path d="M 288,221 L 256,221" fill="none" stroke="#000000" stroke-width="0.9" stroke-linejoin="miter" stroke-dasharray="3.5,2.5" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 288,221 L 288,178 L 202,178" fill="none" stroke="#000000" stroke-width="0.9" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 180,192 L 180,210" fill="none" stroke="#000000" stroke-width="0.9" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 164,221 L 6,221" fill="none" stroke="#000000" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 424,87 L 440,87" fill="none" stroke="#4588d6" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_4588d6_xs)"/>
+    <path d="M 424,165 L 440,165" fill="none" stroke="#4588d6" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_4588d6_xs)"/>
+    <path d="M 626,87 L 688,87" fill="none" stroke="#000000" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 688,139 L 626,139" fill="none" stroke="#000000" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 688,165 L 626,165" fill="none" stroke="#4588d6" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_4588d6_xs)"/>
+  </g>
+  <g id="layer-blocks" inkscape:groupmode="layer" inkscape:label="Modules &amp; Primitives">
+    <g id="box_1" data-kind="node">
+    <rect x="42" y="22" width="78" height="22" fill="#f2f2f2" stroke="#000000" stroke-width="0.95"/>
+  </g>
+    <text x="81" y="36.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">0 (unused)</text>
+    <g id="box_2" data-kind="node">
+    <rect x="120" y="22" width="100" height="22" fill="#ecffd7" stroke="#2b5400" stroke-width="1.05"/>
+  </g>
+    <text x="170" y="36.47" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.2" fill="#000000" text-anchor="middle">slot_idx (k b)</text>
+    <g id="box_3" data-kind="node">
+    <rect x="220" y="22" width="98" height="22" fill="#e8f6ff" stroke="#004455" stroke-width="1.05"/>
+  </g>
+    <text x="269" y="36.47" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.2" fill="#000000" text-anchor="middle">req_id (s b)</text>
+    <g id="box_5" data-kind="node">
+    <rect x="164" y="98" width="92" height="20" fill="#ffffff" stroke="#000000" stroke-width="0.95"/>
+  </g>
+    <text x="210" y="111.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">DstLogic</text>
+    <g id="box_6" data-kind="node">
+    <rect x="164" y="124" width="92" height="22" fill="#e8f6ff" stroke="#004455" stroke-width="1.05"/>
+  </g>
+    <text x="210" y="138.47" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.2" fill="#000000" text-anchor="middle">Pack Tag</text>
+    <g id="arr_7" data-kind="array">
+    <rect x="84" y="164" width="118" height="28" fill="#ecffd7" stroke="#2b5400" stroke-width="1.05"/>
+    <line x1="84" y1="171" x2="87.5" y2="171" stroke="#2b5400" stroke-width="0.89"/>
+    <line x1="198.5" y1="171" x2="202" y2="171" stroke="#2b5400" stroke-width="0.89"/>
+    <line x1="84" y1="178" x2="87.5" y2="178" stroke="#2b5400" stroke-width="0.89"/>
+    <line x1="198.5" y1="178" x2="202" y2="178" stroke="#2b5400" stroke-width="0.89"/>
+    <line x1="84" y1="185" x2="87.5" y2="185" stroke="#2b5400" stroke-width="0.89"/>
+    <line x1="198.5" y1="185" x2="202" y2="185" stroke="#2b5400" stroke-width="0.89"/>
+  </g>
+    <text x="143" y="181.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">RemapTable / ROB</text>
+    <g id="box_8" data-kind="node">
+    <rect x="164" y="210" width="92" height="22" fill="#e8f6ff" stroke="#004455" stroke-width="1.05"/>
+  </g>
+    <text x="210" y="224.47" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.2" fill="#000000" text-anchor="middle">Restore Tag</text>
+    <g id="rob_table" data-kind="table">
+    <rect x="456" y="48" width="170" height="26" fill="#f2f2f2" stroke="none"/>
+    <rect x="456" y="74" width="170" height="26" fill="#f7f3cc" stroke="none"/>
+    <rect x="456" y="100" width="170" height="26" fill="#ecffd7" stroke="none"/>
+    <rect x="456" y="126" width="170" height="26" fill="#ecffd7" stroke="none"/>
+    <rect x="456" y="152" width="170" height="26" fill="#ffffff" stroke="none"/>
+    <line x1="456" y1="100" x2="626" y2="100" stroke="#808080" stroke-width="0.75"/>
+    <line x1="456" y1="126" x2="626" y2="126" stroke="#808080" stroke-width="0.75"/>
+    <line x1="456" y1="152" x2="626" y2="152" stroke="#808080" stroke-width="0.75"/>
+    <line x1="482" y1="48" x2="482" y2="178" stroke="#808080" stroke-width="0.75"/>
+    <line x1="508" y1="48" x2="508" y2="178" stroke="#808080" stroke-width="0.75"/>
+    <line x1="552" y1="48" x2="552" y2="178" stroke="#808080" stroke-width="0.75"/>
+    <rect x="456" y="48" width="170" height="130" fill="none" stroke="#000000" stroke-width="0.90"/>
+    <line x1="456" y1="74" x2="626" y2="74" stroke="#000000" stroke-width="1.05"/>
+  </g>
+    <text x="469" y="64.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle" font-weight="bold">a_v</text>
+    <text x="495" y="64.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle" font-weight="bold">r_v</text>
+    <text x="530" y="64.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle" font-weight="bold">tag_r</text>
+    <text x="589" y="64.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle" font-weight="bold">resp_r</text>
+    <text x="469" y="90.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">1</text>
+    <text x="495" y="90.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">0</text>
+    <text x="530" y="90.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">0xA0</text>
+    <text x="589" y="90.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">(waiting)</text>
+    <text x="469" y="116.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">1</text>
+    <text x="495" y="116.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">1</text>
+    <text x="530" y="116.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">0xA1</text>
+    <text x="589" y="116.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">Resp 1</text>
+    <text x="469" y="142.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">1</text>
+    <text x="495" y="142.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">1</text>
+    <text x="530" y="142.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">0xA2</text>
+    <text x="589" y="142.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">Resp 2</text>
+    <text x="469" y="168.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">0</text>
+    <text x="495" y="168.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">0</text>
+    <text x="530" y="168.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">—</text>
+    <text x="589" y="168.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">—</text>
+    <g id="reg_head" data-kind="register">
+    <rect x="392" y="74" width="32" height="26" fill="#ccf59f" stroke="#2b5400" stroke-width="1.05"/>
+    <polyline points="404.2,100 408,96 411.8,100" fill="none" stroke="#2b5400" stroke-width="0.90"/>
+  </g>
+    <text x="408" y="88.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">head</text>
+    <g id="reg_tail" data-kind="register">
+    <rect x="392" y="152" width="32" height="26" fill="#ccf59f" stroke="#2b5400" stroke-width="1.05"/>
+    <polyline points="404.2,178 408,174 411.8,178" fill="none" stroke="#2b5400" stroke-width="0.90"/>
+  </g>
+    <text x="408" y="166.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">tail</text>
+  </g>
+  <g id="layer-annotations" inkscape:groupmode="layer" inkscape:label="Labels &amp; Annotations">
+    <text x="180" y="15.74" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="11" fill="#000000" text-anchor="middle" font-weight="bold">In-Flight Tag Field Layout</text>
+    <text x="42" y="55.23" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#404040" text-anchor="start"><tspan font-style="italic">W</tspan>−1</text>
+    <text x="120" y="55.23" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#404040" text-anchor="middle"><tspan font-style="italic">s</tspan>+<tspan font-style="italic">k</tspan></text>
+    <text x="220" y="55.23" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#404040" text-anchor="middle"><tspan font-style="italic">s</tspan></text>
+    <text x="318" y="55.23" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#404040" text-anchor="end">0</text>
+    <text x="180" y="69.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle"><tspan font-style="italic">s</tspan> = clog<tspan font-size="7.2" dy="2">2</tspan><tspan dy="-2">(<tspan font-style="italic">N</tspan></tspan><tspan font-size="7.2" dy="2">req</tspan><tspan dy="-2">),  <tspan font-style="italic">k</tspan> = clog</tspan><tspan font-size="7.2" dy="2">2</tspan><tspan dy="-2">(<tspan font-style="italic">M</tspan>),  <tspan font-style="italic">s</tspan> + <tspan font-style="italic">k</tspan> ≤ <tspan font-style="italic">W</tspan></tspan></text>
+    <text x="48" y="94.19" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="start" font-weight="bold">ReqAdapterRTL[i]</text>
+    <text x="23" y="129.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">req</text>
+    <text x="62" y="160.2" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.4" fill="#4588d6" text-anchor="end">tag</text>
+    <text x="342" y="102.2" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.4" fill="#000000" text-anchor="middle">net.req.dst</text>
+    <text x="342" y="129.2" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.4" fill="#000000" text-anchor="middle">net.req.pld</text>
+    <text x="174" y="158.2" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.4" fill="#4588d6" text-anchor="end">idx</text>
+    <text x="342" y="215.26" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.6" fill="#000000" text-anchor="middle">net.resp</text>
+    <text x="272" y="214.99" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="8.8" fill="#000000" text-anchor="middle">OoO</text>
+    <text x="245" y="172.2" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.4" fill="#000000" text-anchor="middle">idx, resp</text>
+    <text x="174" y="203.13" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.2" fill="#000000" text-anchor="end">tag, resp</text>
+    <text x="23" y="215.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">resp</text>
+    <text x="180" y="254.58" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="11" fill="#000000" text-anchor="middle">(a) Tag Remapping &amp; ReqAdapterRTL</text>
+    <text x="390" y="28.19" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="start" font-weight="bold">ReorderBufferRTL (in_order=True)</text>
+    <text x="449" y="90.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#404040" text-anchor="end">0</text>
+    <text x="449" y="116.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#404040" text-anchor="end">1</text>
+    <text x="449" y="142.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#404040" text-anchor="end">2</text>
+    <text x="449" y="168.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#404040" text-anchor="end">3</text>
+    <text x="657" y="80.23" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#000000" text-anchor="middle">retire (FIFO)</text>
+    <text x="657" y="132.23" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#000000" text-anchor="middle">fill (OoO)</text>
+    <text x="657" y="152.13" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.2" fill="#2b5400" text-anchor="middle">fill.rdy = 1</text>
+    <text x="657" y="179.23" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#4588d6" text-anchor="middle">alloc</text>
+    <text x="540" y="217.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#404040" text-anchor="middle" font-style="italic">Pre-allocated slots: fill never backpressures Resp plane</text>
+    <text x="540" y="254.58" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="11" fill="#000000" text-anchor="middle">(b) Pre-Allocated Circular ReorderBufferRTL</text>
+  </g>
+</svg>

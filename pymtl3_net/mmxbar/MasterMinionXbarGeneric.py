@@ -1,8 +1,9 @@
-'''
+"""
 ==========================================================================
 MasterMinionXbarGeneric.py
 ==========================================================================
-A generic master-minion crossbar that is parametrized by:
+Backward-compatible wrapper around `ReqRespXbarRTL` for a generic
+master-minion crossbar parameterized by:
   - type of request message
   - type of response message
   - number of requesters
@@ -10,51 +11,42 @@ A generic master-minion crossbar that is parametrized by:
   - destination logic (if there are multiple responders)
 
 Author : Yanghui Ou
-  Date : Apr 15, 2020
-'''
+  Date : Apr 15, 2020; Dec 23, 2026
+"""
 from pymtl3 import *
 from pymtl3.stdlib.stream.ifcs import MasterIfcRTL, MinionIfcRTL
-from pymtl3_net.xbar.XbarRTL import XbarRTL
 
-from .adapters import DstLogicSingleResp, ReqAdapter, RespAdapter
-from .msg_types import mk_req_msg, mk_resp_msg
+from pymtl3_net.reqresp.ReqRespXbarRTL import ReqRespXbarRTL
+
+from .adapters import DstLogicSingleResp
+
+#-------------------------------------------------------------------------
+# MasterMinionXbarGeneric
+#-------------------------------------------------------------------------
 
 class MasterMinionXbarGeneric( Component ):
 
-  def construct( s, Req, Resp, num_requesters, num_responders, max_req_in_flight=2, DstLogicT=DstLogicSingleResp ):
-
-    # Local parameter
-
-    NetReq  = mk_req_msg ( Req,  num_responders )
-    NetResp = mk_resp_msg( Resp, num_requesters )
+  def construct( s, Req, Resp, num_requesters, num_responders,
+                 max_req_in_flight=2, DstLogicT=DstLogicSingleResp ):
 
     # Interface
+    s.minion = [ MinionIfcRTL( Req, Resp )
+                 for _ in range( num_requesters ) ]
+    s.master = [ MasterIfcRTL( Req, Resp )
+                 for _ in range( num_responders ) ]
 
-    s.minion = [ MinionIfcRTL( Req, Resp ) for _ in range( num_requesters ) ]
-    s.master = [ MasterIfcRTL( Req, Resp ) for _ in range( num_responders ) ]
-
-    # Component
-
-    s.req_net  = XbarRTL( NetReq,  num_requesters, num_responders )
-    s.resp_net = XbarRTL( NetResp, num_responders, num_requesters )
-
-    s.req_adapter  = [ ReqAdapter( Req, Resp, i, num_requesters, num_responders, max_req_in_flight, DstLogicT ) for i in range( num_requesters ) ]
-    s.resp_adapter = [ RespAdapter( Req, Resp, i, num_requesters, num_responders ) for i  in range( num_responders ) ]
-
-    # Connections
+    # Delegate to ReqRespXbarRTL
+    s.xbar = ReqRespXbarRTL(
+      Req, Resp, num_requesters, num_responders,
+      max_req_in_flight=max_req_in_flight,
+      in_order=False,
+      DstLogicT=DstLogicT,
+    )
 
     for i in range( num_requesters ):
-      s.req_adapter[i].minion      //= s.minion[i]
-      s.req_adapter[i].master.req  //= s.req_net.recv[i]
-      s.req_adapter[i].master.resp //= s.resp_net.send[i]
-
-    for i in range( num_responders ):
-      s.resp_adapter[i].minion.req  //= s.req_net.send[i]
-      s.resp_adapter[i].minion.resp //= s.resp_net.recv[i]
-      s.resp_adapter[i].master      //= s.master[i]
+      s.minion[i] //= s.xbar.minion[i]
+    for j in range( num_responders ):
+      s.xbar.master[j] //= s.master[j]
 
   def line_trace( s ):
-    # minion = ' || '.join( f'{ifc}[{adapter.line_trace()}]' for ifc, adapter in zip( s.minion, s.req_adapter ) )
-    minion = ' || '.join( f'{ifc}' for ifc in s.minion )
-    master = ' || '.join( f'{ifc}' for ifc in s.master )
-    return f'{minion}(){master}'
+    return s.xbar.line_trace()
