@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+     viewBox="0 0 732 288" width="732" height="288" role="img">
+  <title>PyMTL3-Net Layered Generator Architecture</title>
+  <desc>Three-tier PyMTL3-Net NoC architecture (Request/Response protocol layer, parameterized FL/CL/RTL topologies, modular router and channel primitives) paired with the pymtl3-net CLI flow.</desc>
+  <sodipodi:namedview pagecolor="#ffffff" bordercolor="#666666" inkscape:document-units="px" showgrid="true">
+    <inkscape:grid type="xygrid" spacingx="10" spacingy="10" empspacing="5" snapvisiblegridlinesonly="true"/>
+  </sodipodi:namedview>
+  <defs>
+    <marker id="arrow_000000_xs" viewBox="0 0 5.6 3.5" markerWidth="5.6" markerHeight="3.5" refX="5.4" refY="1.75" orient="auto" markerUnits="userSpaceOnUse">
+    <path d="M 0,0 L 5.6,1.75 L 0,3.5 L 1.34,1.75 Z" fill="#000000"/>
+  </marker>
+  </defs>
+  <rect id="canvas-bg" x="0" y="0" width="732" height="288" fill="#ffffff" stroke="none"/>
+  <g id="layer-containers" inkscape:groupmode="layer" inkscape:label="Containers &amp; Frames">
+    <g id="cont_1" data-kind="container">
+    <rect x="8" y="8" width="508" height="272" fill="#ffffff" stroke="#000000" stroke-width="1.25"/>
+  </g>
+    <g id="cont_2" data-kind="container">
+    <rect x="18" y="32" width="488" height="64" fill="#ffffff" stroke="#004455" stroke-width="1.1"/>
+  </g>
+    <g id="cont_7" data-kind="container">
+    <rect x="18" y="118" width="488" height="64" fill="#ffffff" stroke="#544300" stroke-width="1.1"/>
+  </g>
+    <g id="cont_14" data-kind="container">
+    <rect x="18" y="204" width="488" height="64" fill="#ffffff" stroke="#2b5400" stroke-width="1.1"/>
+  </g>
+    <g id="cont_21" data-kind="container">
+    <rect x="538" y="8" width="186" height="272" fill="#ffffff" stroke="#000000" stroke-width="1.25"/>
+  </g>
+  </g>
+  <g id="layer-wires" inkscape:groupmode="layer" inkscape:label="Wires &amp; Buses">
+    <path d="M 164,204 L 164,182" fill="none" stroke="#000000" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 164,118 L 164,96" fill="none" stroke="#000000" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 360,204 L 360,182" fill="none" stroke="#000000" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 360,118 L 360,96" fill="none" stroke="#000000" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 640,58 L 640,70" fill="none" stroke="#000000" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 640,144 L 640,156" fill="none" stroke="#000000" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 640,230 L 640,242" fill="none" stroke="#000000" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 516,131 L 552,131" fill="none" stroke="#000000" stroke-width="1.05" stroke-linejoin="miter"/>
+    <circle cx="552" cy="131" r="2" fill="#000000"/>
+    <path d="M 552,45 L 552,217" fill="none" stroke="#000000" stroke-width="0.95" stroke-linejoin="miter"/>
+    <path d="M 552,45 L 568,45" fill="none" stroke="#000000" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 552,131 L 568,131" fill="none" stroke="#000000" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 552,217 L 568,217" fill="none" stroke="#000000" stroke-width="0.95" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+  </g>
+  <g id="layer-blocks" inkscape:groupmode="layer" inkscape:label="Modules &amp; Primitives">
+    <g id="box_3" data-kind="node">
+    <rect x="26" y="56" width="112" height="30" fill="#e8f6ff" stroke="#004455" stroke-width="1.05"/>
+  </g>
+    <text x="82" y="74.54" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.4" fill="#000000" text-anchor="middle">ReqRespXbarRTL</text>
+    <g id="box_4" data-kind="node">
+    <rect x="146" y="56" width="112" height="30" fill="#e8f6ff" stroke="#004455" stroke-width="1.05"/>
+  </g>
+    <text x="202" y="74.54" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.4" fill="#000000" text-anchor="middle">ReqRespMeshRTL</text>
+    <g id="box_5" data-kind="node">
+    <rect x="266" y="56" width="122" height="30" fill="#e8f6ff" stroke="#004455" stroke-width="1.05"/>
+  </g>
+    <text x="327" y="74.54" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.4" fill="#000000" text-anchor="middle">Req/Resp Adapters</text>
+    <g id="box_6" data-kind="node">
+    <rect x="396" y="56" width="102" height="30" fill="#ecffd7" stroke="#2b5400" stroke-width="1.05"/>
+  </g>
+    <text x="447" y="74.54" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.4" fill="#000000" text-anchor="middle">Remap / ROB</text>
+    <g id="box_8" data-kind="node">
+    <rect x="26" y="142" width="120" height="30" fill="#f7f3cc" stroke="#544300" stroke-width="1.05"/>
+  </g>
+    <text x="86" y="160.54" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.4" fill="#000000" text-anchor="middle">Mesh [Credit/Mflit]</text>
+    <g id="box_9" data-kind="node">
+    <rect x="154" y="142" width="80" height="30" fill="#f7f3cc" stroke="#544300" stroke-width="1.05"/>
+  </g>
+    <text x="194" y="160.54" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.4" fill="#000000" text-anchor="middle">Xbar [Mflit]</text>
+    <g id="box_10" data-kind="node">
+    <rect x="242" y="142" width="54" height="30" fill="#f7f3cc" stroke="#544300" stroke-width="1.05"/>
+  </g>
+    <text x="269" y="160.54" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.4" fill="#000000" text-anchor="middle">Ring</text>
+    <g id="box_11" data-kind="node">
+    <rect x="304" y="142" width="58" height="30" fill="#f7f3cc" stroke="#544300" stroke-width="1.05"/>
+  </g>
+    <text x="333" y="160.54" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.4" fill="#000000" text-anchor="middle">Torus</text>
+    <g id="box_12" data-kind="node">
+    <rect x="370" y="142" width="62" height="30" fill="#f7f3cc" stroke="#544300" stroke-width="1.05"/>
+  </g>
+    <text x="401" y="160.54" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.4" fill="#000000" text-anchor="middle">CMesh</text>
+    <g id="box_13" data-kind="node">
+    <rect x="440" y="142" width="58" height="30" fill="#f7f3cc" stroke="#544300" stroke-width="1.05"/>
+  </g>
+    <text x="469" y="160.54" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.4" fill="#000000" text-anchor="middle">Bfly</text>
+    <g id="box_15" data-kind="node">
+    <rect x="26" y="228" width="78" height="30" fill="#ecffd7" stroke="#2b5400" stroke-width="1.05"/>
+  </g>
+    <text x="65" y="240.6" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" fill="#000000" text-anchor="middle">InputUnit</text>
+  <text x="65" y="252.2" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" fill="#000000" text-anchor="middle">[Credit]</text>
+    <g id="box_16" data-kind="node">
+    <rect x="110" y="228" width="66" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.95"/>
+  </g>
+    <text x="143" y="246.47" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.2" fill="#000000" text-anchor="middle">RouteUnit</text>
+    <g id="box_17" data-kind="node">
+    <rect x="182" y="228" width="68" height="30" fill="#ffffff" stroke="#000000" stroke-width="0.95"/>
+  </g>
+    <text x="216" y="246.47" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.2" fill="#000000" text-anchor="middle">SwitchUnit</text>
+    <g id="box_18" data-kind="node">
+    <rect x="256" y="228" width="82" height="30" fill="#ecffd7" stroke="#2b5400" stroke-width="1.05"/>
+  </g>
+    <text x="297" y="240.6" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" fill="#000000" text-anchor="middle">OutputUnit</text>
+  <text x="297" y="252.2" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" fill="#000000" text-anchor="middle">[Credit]</text>
+    <g id="box_19" data-kind="node">
+    <rect x="344" y="228" width="72" height="30" fill="#ecffd7" stroke="#2b5400" stroke-width="1.05"/>
+  </g>
+    <text x="380" y="240.6" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" fill="#000000" text-anchor="middle">Channel</text>
+  <text x="380" y="252.2" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" fill="#000000" text-anchor="middle">[Credit]</text>
+    <g id="box_20" data-kind="node">
+    <rect x="422" y="228" width="76" height="30" fill="#ffedd7" stroke="#9e5500" stroke-width="1.05"/>
+  </g>
+    <text x="460" y="240.65" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.8" fill="#000000" text-anchor="middle">Packetizer /</text>
+  <text x="460" y="252.02" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.8" fill="#000000" text-anchor="middle">Depktzr</text>
+    <g id="box_22" data-kind="node">
+    <rect x="568" y="32" width="144" height="26" rx="4.5" ry="4.5" fill="#f2f2f2" stroke="#5c5c5c" stroke-width="1.05"/>
+  </g>
+    <text x="640" y="48.54" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.4" fill="#000000" text-anchor="middle">pymtl3-net sim --sweep</text>
+    <g id="box_23" data-kind="node">
+    <rect x="574" y="70" width="132" height="26" fill="#ffffff" stroke="#000000" stroke-width="0.95"/>
+  </g>
+    <text x="640" y="86.54" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.4" fill="#000000" text-anchor="middle">Latency / Throughput</text>
+    <g id="box_24" data-kind="node">
+    <rect x="568" y="118" width="144" height="26" rx="4.5" ry="4.5" fill="#f2f2f2" stroke="#5c5c5c" stroke-width="1.05"/>
+  </g>
+    <text x="640" y="134.54" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.4" fill="#000000" text-anchor="middle">pymtl3-net test / pytest</text>
+    <g id="box_25" data-kind="node">
+    <rect x="574" y="156" width="132" height="26" fill="#ffffff" stroke="#000000" stroke-width="0.95"/>
+  </g>
+    <text x="640" y="172.54" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.4" fill="#000000" text-anchor="middle">Hypothesis + VCD</text>
+    <g id="box_26" data-kind="node">
+    <rect x="568" y="204" width="144" height="26" rx="4.5" ry="4.5" fill="#f2f2f2" stroke="#5c5c5c" stroke-width="1.05"/>
+  </g>
+    <text x="640" y="220.54" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.4" fill="#000000" text-anchor="middle">pymtl3-net gen</text>
+    <g id="box_27" data-kind="node">
+    <rect x="574" y="242" width="132" height="26" fill="#ffffff" stroke="#000000" stroke-width="0.95"/>
+  </g>
+    <text x="640" y="258.54" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.4" fill="#000000" text-anchor="middle">Verilator / EDA SV</text>
+  </g>
+  <g id="layer-annotations" inkscape:groupmode="layer" inkscape:label="Labels &amp; Annotations">
+    <text x="14" y="20.89" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.4" fill="#000000" text-anchor="start" font-weight="bold">pymtl3_net Hardware Generator Library</text>
+    <text x="24" y="44.42" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.8" fill="#000000" text-anchor="start" font-weight="bold">Request / Response Layer (reqresp/)</text>
+    <text x="24" y="130.42" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.8" fill="#000000" text-anchor="start" font-weight="bold">Parameterized Topologies (FL / CL / RTL)</text>
+    <text x="24" y="216.27" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.6" fill="#000000" text-anchor="start" font-weight="bold">Router, Credit-Link &amp; Framing Primitives (router/ · channel/ · ocnlib/)</text>
+    <text x="262" y="110.33" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.8" fill="#404040" text-anchor="middle" font-style="italic">composes</text>
+    <text x="262" y="196.33" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.8" fill="#404040" text-anchor="middle" font-style="italic">composes</text>
+    <text x="631" y="20.74" font-family="Helvetica, 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.2" fill="#000000" text-anchor="middle" font-weight="bold">pymtl3-net CLI &amp; Flow</text>
+  </g>
+</svg>

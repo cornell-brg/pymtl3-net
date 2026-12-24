@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 688 168" width="688" height="168">
+  <title>PyMTL3-Net Logo</title>
+  <desc>Cornell-CSL and Batten-style logo combining the PyMTL3 IC die mark with a 3x3 2D mesh on-chip network whose central row spells NET.</desc>
+  <defs>
+    <!-- Feathered Inkscape dart arrowheads (refX=4.0 encloses strokes cleanly) -->
+    <marker id="arr-gry-e" viewBox="0 0 10 8" refX="4.0" refY="4.0"
+            markerWidth="7.2" markerHeight="5.8" orient="auto"
+            markerUnits="userSpaceOnUse">
+      <path d="M 0 0.9 L 9.6 4.0 L 0 7.1 L 2.4 4.0 Z" fill="#595959"/>
+    </marker>
+    <marker id="arr-gry-s" viewBox="0 0 10 8" refX="6.0" refY="4.0"
+            markerWidth="7.2" markerHeight="5.8" orient="auto"
+            markerUnits="userSpaceOnUse">
+      <path d="M 10 0.9 L 0.4 4.0 L 10 7.1 L 7.6 4.0 Z" fill="#595959"/>
+    </marker>
+    <marker id="arr-blu-e" viewBox="0 0 10 8" refX="4.0" refY="4.0"
+            markerWidth="8.4" markerHeight="6.7" orient="auto"
+            markerUnits="userSpaceOnUse">
+      <path d="M 0 0.8 L 9.6 4.0 L 0 7.2 L 2.4 4.0 Z" fill="#4588d6"/>
+    </marker>
+  </defs>
+
+  <!-- Pure white canvas -->
+  <rect x="0" y="0" width="688" height="168" fill="#ffffff"/>
+
+  <!-- =================================================================== -->
+  <!-- LEFT: Cornell-CSL Style "PyMTL" + Carnelian Red IC Die ("3")        -->
+  <!-- Optically centered on cy=85.0 (y=31..139) matching 3x3 mesh!        -->
+  <!-- =================================================================== -->
+  <g id="pymtl3-mark">
+    <text x="254" y="121" text-anchor="end"
+          font-family="Helvetica, Arial, sans-serif" font-size="84"
+          font-weight="700" letter-spacing="-2" fill="#000000">PyMT</text>
+
+    <!-- Geometric 'L' aligned to PyMT cap height cradling the IC die -->
+    <path fill="#000000"
+          d="M 261 60 L 276 60 L 276 107 L 317 107 L 317 121 L 261 121 Z"/>
+
+    <!-- Cornell-CSL Carnelian Red (#b31b1b) IC Die -->
+    <rect x="282" y="47" width="56" height="54" rx="6" fill="#b31b1b"/>
+    <text x="310" y="88" text-anchor="middle"
+          font-family="Helvetica, Arial, sans-serif" font-size="40"
+          font-weight="700" fill="#ffffff">3</text>
+
+    <!-- Top IC pins (4) -->
+    <rect x="284" y="31" width="9" height="12" fill="#b31b1b"/>
+    <rect x="298" y="31" width="9" height="12" fill="#b31b1b"/>
+    <rect x="312" y="31" width="9" height="12" fill="#b31b1b"/>
+    <rect x="326" y="31" width="9" height="12" fill="#b31b1b"/>
+
+    <!-- Right IC pins (4) -->
+    <rect x="342" y="49" width="12" height="9" fill="#b31b1b"/>
+    <rect x="342" y="63" width="12" height="9" fill="#b31b1b"/>
+    <rect x="342" y="77" width="12" height="9" fill="#b31b1b"/>
+    <rect x="342" y="91" width="12" height="9" fill="#b31b1b"/>
+
+    <!-- Bottom-right IC pins alongside the foot of 'L' (2) -->
+    <rect x="322" y="107" width="10" height="14" fill="#b31b1b"/>
+    <rect x="336" y="107" width="10" height="14" fill="#b31b1b"/>
+  </g>
+
+  <!-- Subtle hyphen separator centered horizontally (x=373..389) & vertically (cy=85.0) -->
+  <rect x="373" y="82.5" width="16" height="5" rx="1" fill="#8c8c8c"/>
+
+  <!-- =================================================================== -->
+  <!-- RIGHT: Batten-Style 3x3 2D Mesh On-Chip Network Spelling "NET"      -->
+  <!-- =================================================================== -->
+  <g id="mesh-wires">
+    <line x1="452.43" y1="29.00" x2="509.70" y2="29.00" stroke="#595959" stroke-width="1.45" marker-start="url(#arr-gry-s)" marker-end="url(#arr-gry-e)"/>
+    <line x1="542.30" y1="29.00" x2="599.70" y2="29.00" stroke="#595959" stroke-width="1.45" marker-start="url(#arr-gry-s)" marker-end="url(#arr-gry-e)"/>
+    <line x1="452.30" y1="141.00" x2="509.70" y2="141.00" stroke="#595959" stroke-width="1.45" marker-start="url(#arr-gry-s)" marker-end="url(#arr-gry-e)"/>
+    <line x1="542.30" y1="141.00" x2="599.57" y2="141.00" stroke="#595959" stroke-width="1.45" marker-start="url(#arr-gry-s)" marker-end="url(#arr-gry-e)"/>
+    <line x1="526.00" y1="45.30" x2="526.00" y2="58.97" stroke="#595959" stroke-width="1.45" marker-start="url(#arr-gry-s)" marker-end="url(#arr-gry-e)"/>
+    <line x1="616.00" y1="45.30" x2="616.00" y2="58.97" stroke="#595959" stroke-width="1.45" marker-start="url(#arr-gry-s)" marker-end="url(#arr-gry-e)"/>
+    <line x1="436.00" y1="111.03" x2="436.00" y2="124.69" stroke="#595959" stroke-width="1.45" marker-start="url(#arr-gry-s)" marker-end="url(#arr-gry-e)"/>
+    <line x1="526.00" y1="111.03" x2="526.00" y2="124.69" stroke="#595959" stroke-width="1.45" marker-start="url(#arr-gry-s)" marker-end="url(#arr-gry-e)"/>
+    <line x1="436.00" y1="29.00" x2="436.00" y2="58.30" stroke="#4588d6" stroke-width="2.1" marker-end="url(#arr-blu-e)"/>
+    <line x1="436.00" y1="85.00" x2="492.30" y2="85.00" stroke="#4588d6" stroke-width="2.1" marker-end="url(#arr-blu-e)"/>
+    <line x1="526.00" y1="85.00" x2="582.30" y2="85.00" stroke="#4588d6" stroke-width="2.1" marker-end="url(#arr-blu-e)"/>
+    <line x1="616.00" y1="85.00" x2="616.00" y2="123.90" stroke="#4588d6" stroke-width="2.1" marker-end="url(#arr-blu-e)"/>
+  </g>
+
+  <g id="mesh-nodes">
+    <g>
+      <circle cx="436" cy="29" r="11.5" fill="#ccf59f" stroke="#2b5400" stroke-width="1.8"/>
+      <line x1="431.2" y1="24.2" x2="440.8" y2="33.8" stroke="#2b5400" stroke-width="1.4"/>
+      <line x1="440.8" y1="24.2" x2="431.2" y2="33.8" stroke="#2b5400" stroke-width="1.4"/>
+    </g>
+    <g>
+      <circle cx="526" cy="29" r="11.5" fill="#ffffff" stroke="#595959" stroke-width="1.55"/>
+      <line x1="521.2" y1="24.2" x2="530.8" y2="33.8" stroke="#595959" stroke-width="1.3"/>
+      <line x1="530.8" y1="24.2" x2="521.2" y2="33.8" stroke="#595959" stroke-width="1.3"/>
+    </g>
+    <g>
+      <circle cx="616" cy="29" r="11.5" fill="#ffffff" stroke="#595959" stroke-width="1.55"/>
+      <line x1="611.2" y1="24.2" x2="620.8" y2="33.8" stroke="#595959" stroke-width="1.3"/>
+      <line x1="620.8" y1="24.2" x2="611.2" y2="33.8" stroke="#595959" stroke-width="1.3"/>
+    </g>
+    <g>
+      <circle cx="436" cy="141" r="11.5" fill="#ffffff" stroke="#595959" stroke-width="1.55"/>
+      <line x1="431.2" y1="136.2" x2="440.8" y2="145.8" stroke="#595959" stroke-width="1.3"/>
+      <line x1="440.8" y1="136.2" x2="431.2" y2="145.8" stroke="#595959" stroke-width="1.3"/>
+    </g>
+    <g>
+      <circle cx="526" cy="141" r="11.5" fill="#ffffff" stroke="#595959" stroke-width="1.55"/>
+      <line x1="521.2" y1="136.2" x2="530.8" y2="145.8" stroke="#595959" stroke-width="1.3"/>
+      <line x1="530.8" y1="136.2" x2="521.2" y2="145.8" stroke="#595959" stroke-width="1.3"/>
+    </g>
+    <g>
+      <circle cx="616" cy="141" r="11.5" fill="#ccf59f" stroke="#2b5400" stroke-width="1.8"/>
+      <line x1="611.2" y1="136.2" x2="620.8" y2="145.8" stroke="#2b5400" stroke-width="1.4"/>
+      <line x1="620.8" y1="136.2" x2="611.2" y2="145.8" stroke="#2b5400" stroke-width="1.4"/>
+    </g>
+    <g id="tile-N">
+      <rect x="408" y="64" width="56" height="42" fill="#e8f6ff" stroke="#004455" stroke-width="2.0"/>
+      <text x="436" y="96.2" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="32" font-weight="700" fill="#000000">N</text>
+    </g>
+    <g id="tile-E">
+      <rect x="498" y="64" width="56" height="42" fill="#e8f6ff" stroke="#004455" stroke-width="2.0"/>
+      <text x="526" y="96.2" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="32" font-weight="700" fill="#000000">E</text>
+    </g>
+    <g id="tile-T">
+      <rect x="588" y="64" width="56" height="42" fill="#e8f6ff" stroke="#004455" stroke-width="2.0"/>
+      <text x="616" y="96.2" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="32" font-weight="700" fill="#000000">T</text>
+    </g>
+  </g>
+</svg>
