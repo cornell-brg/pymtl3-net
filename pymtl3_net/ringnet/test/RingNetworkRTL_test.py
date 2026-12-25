@@ -177,3 +177,30 @@ class RingNetwork_Tests:
 
     assert cycles[1] - cycles[0] == hops
     assert cycles[2] - cycles[0] == 2 * hops
+
+  def test_no_vc_id_and_exact_payload( s, cmdline_opts ):
+    # Verify RingNetworkRTL works with a PacketType that has no .vc_id
+    # field and preserves all packet fields bit-for-bit across dateline
+    # crossings (including odd non-power-of-2 ring sizes).
+    @bitstruct
+    class SimpleRingPkt:
+      src     : Bits3
+      dst     : Bits3
+      opaque  : Bits6
+      payload : Bits20
+
+    for nterminals in ( 3, 5 ):
+      RingPos  = mk_ring_pos( nterminals )
+      src_pkts = [ [] for _ in range( nterminals ) ]
+      dst_pkts = [ [] for _ in range( nterminals ) ]
+      for src in range( nterminals ):
+        for dst in range( nterminals ):
+          pkt = SimpleRingPkt( src, dst, ( src << 3 ) | dst,
+                               ( src << 12 ) | ( dst << 4 ) | 0xa )
+          src_pkts[ src ].append( pkt )
+          dst_pkts[ dst ].append( pkt )
+
+      # Use exact bitstruct equality (no cmp_fn masking vc_id mutation)
+      th = TestHarness( SimpleRingPkt, nterminals, src_pkts, dst_pkts )
+      th.set_param( 'top.sinks*.construct', cmp_fn=lambda a, b: a == b )
+      run_sim( th, cmdline_opts, max_cycles=500 )
