@@ -191,3 +191,41 @@ def test_all_route_algos_eject_and_local( route_algo, cmdline_opts ):
     ( 3, 2, SOUTH ),
   ]
   run_cases( 8, 8, 3, 3, 2, 2, SELF, True, route_algo, cases, cmdline_opts )
+
+def test_route_algos_x_and_y_selection( cmdline_opts ):
+  # src_parity: even pos_x/pos_y takes ruche, odd takes local (rf=2)
+  run_cases(
+    8, 8, 2, 2, 2, 2, SELF, False, 'src_parity',
+    [ ( 5, 2, REAST ), ( 2, 5, RNORTH ) ], cmdline_opts,
+  )
+  run_cases(
+    8, 8, 3, 3, 2, 2, SELF, False, 'src_parity',
+    [ ( 6, 3, EAST ), ( 3, 6, NORTH ) ], cmdline_opts,
+  )
+  # xor_parity on Y-entry turn from WEST at (2, 2): even (2 ^ dst_y) -> RN
+  run_cases(
+    8, 8, 2, 2, 2, 2, WEST, False, 'xor_parity',
+    [ ( 2, 4, RNORTH ), ( 2, 5, NORTH ), ( 2, 6, RNORTH ) ], cmdline_opts,
+  )
+  # block_alt (rf=2, full): dist 2,3 -> block 1 (local); 4,5 -> block 2
+  run_cases(
+    8, 8, 1, 1, 2, 2, SELF, False, 'block_alt',
+    [
+      ( 3, 1, EAST   ),  # dist_x=2 -> block 1 (odd)  -> local
+      ( 5, 1, REAST  ),  # dist_x=4 -> block 2 (even) -> ruche
+      ( 1, 4, NORTH  ),  # dist_y=3 -> block 1 (odd)  -> local
+      ( 1, 6, RNORTH ),  # dist_y=5 -> block 2 (even) -> ruche
+    ],
+    cmdline_opts,
+  )
+  # thresh_2x (rf=2, depop=True -> min = 2*2 + 1 = 5)
+  run_cases(
+    8, 8, 1, 1, 2, 2, SELF, True, 'thresh_2x',
+    [
+      ( 5, 1, EAST   ),  # dist_x=4 < 5  -> local
+      ( 6, 1, REAST  ),  # dist_x=5 >= 5 -> ruche
+      ( 1, 5, NORTH  ),  # dist_y=4 < 5  -> local
+      ( 1, 6, RNORTH ),  # dist_y=5 >= 5 -> ruche
+    ],
+    cmdline_opts,
+  )

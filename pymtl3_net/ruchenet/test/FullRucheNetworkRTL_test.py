@@ -215,7 +215,7 @@ def test_rf_y0_matches_half_ruche( depopulated, cmdline_opts ):
              all( x.done() for x in s.sinks )
 
   th_half = HalfHarness()
-  run_sim( th_half, cmdline_opts )
+  run_sim( th_half )
   assert th_full.sim_cycle_count() == th_half.sim_cycle_count()
 
 #-------------------------------------------------------------------------

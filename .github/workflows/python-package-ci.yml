@@ -73,9 +73,12 @@ jobs:
           - name: reqresp
             paths: '../pymtl3_net/reqresp'
             kexpr: ''
-          - name: ruchenet
+          - name: ruchenet-half
             paths: '../pymtl3_net/ruchenet'
-            kexpr: ''
+            kexpr: 'HalfRuche and not FullRuche'
+          - name: ruchenet-full
+            paths: '../pymtl3_net/ruchenet'
+            kexpr: 'FullRuche'
           - name: networks
             paths: '../pymtl3_net/ringnet ../pymtl3_net/torusnet ../pymtl3_net/cmeshnet ../pymtl3_net/bflynet ../pymtl3_net/mmxbar'
             kexpr: ''
