@@ -89,10 +89,13 @@ jobs:
             kexpr: ''
           - name: ruchenet-half
             paths: '../pymtl3_net/ruchenet'
-            kexpr: 'HalfRuche and not FullRuche'
+            kexpr: 'HalfRuche and not FullRuche and not RucheTile'
           - name: ruchenet-full
             paths: '../pymtl3_net/ruchenet'
-            kexpr: 'FullRuche'
+            kexpr: 'FullRuche and not RucheTile'
+          - name: ruchenet-tiled
+            paths: '../pymtl3_net/ruchenet'
+            kexpr: 'RucheTile'
           - name: networks
             paths: '../pymtl3_net/ringnet ../pymtl3_net/torusnet ../pymtl3_net/cmeshnet ../pymtl3_net/bflynet ../pymtl3_net/mmxbar'
             kexpr: ''

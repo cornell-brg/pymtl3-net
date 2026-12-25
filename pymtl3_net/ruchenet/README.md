@@ -1,7 +1,8 @@
-# Half Ruche On-Chip Network (`pymtl3_net/ruchenet`)
+# Ruche On-Chip Networks (`pymtl3_net/ruchenet`)
 
-`pymtl3_net.ruchenet` implements a parameterizable single-flit **Half Ruche**
-2D mesh network with X-axis ruche channels, based on:
+`pymtl3_net.ruchenet` implements parameterizable single-flit **Half Ruche**
+(7-port X-axis) and **Full Ruche** (9-port X/Y-axis) 2D mesh networks along
+with single-macro **tiled feedthrough wrappers**, based on:
 
 - D. C. Jung, S. Davidson, C. Zhao, D. Richmond, and M. B. Taylor,
   *"Ruche Networks: Wire-Maximal, No-Fuss NoCs,"* NOCS 2020.
@@ -19,22 +20,26 @@
 
 ## Architecture Overview
 
-A **Half Ruche network** augments a standard 2D nearest-neighbor mesh
-(`NORTH`, `SOUTH`, `WEST`, `EAST`, `SELF`) with two additional full-duplex
-long-range physical channels along the X dimension (`RWEST` and `REAST`) that
-skip `ruche_factor` (`rf`) tiles per hop:
+A **Ruche network** augments a standard 2D nearest-neighbor mesh
+(`NORTH`, `SOUTH`, `WEST`, `EAST`, `SELF`) with additional full-duplex
+long-range physical bypass channels that skip `ruche_factor` (`rf`) tiles
+per hop:
 
-- **`ruche_factor = 0`**: standard 2D mesh (no ruche channels; `RWEST`/`REAST`
-  tied off).
-- **`ruche_factor = 1`**: dual nearest-neighbor links along X (doubles X
-  bisection bandwidth when paired with a load-balancing policy such as
-  `parity` or `src_parity`).
-- **`ruche_factor >= 2`**: physical express links connecting tile `(x, y)` to
-  `(x ± rf, y)`, amplifying horizontal bisection bandwidth by `(1 + rf)x` and
-  reducing X-axis diameter to `ceil((W - 1) / rf)` while keeping router area
-  constant across `rf`.
+- **`HalfRucheNetworkRTL` (7-port)**: adds X-axis ruche channels (`RWEST`,
+  `REAST`) spanning `ruche_factor` hops.
+- **`FullRucheNetworkRTL` (9-port)**: adds both X-axis (`RWEST`, `REAST`)
+  and Y-axis (`RNORTH`, `RSOUTH`) ruche channels with independent
+  `ruche_factor_x` and `ruche_factor_y` (`rf_y = 0` reduces cycle-for-cycle
+  to Half Ruche; `rf_x = rf_y = 0` reduces to a 2D mesh).
+- **`rf = 0`**: standard 2D mesh (no ruche links; ruche ports tied off).
+- **`rf = 1`**: dual nearest-neighbor links (doubles bisection bandwidth
+  when paired with `parity` or `src_parity`).
+- **`rf >= 2`**: physical express links connecting tile `(x, y)` to
+  `(x ± rf_x, y)` / `(x, y ± rf_y)`, amplifying bisection bandwidth by
+  `(1 + rf)x` and reducing diameter to `ceil((W - 1) / rf)` at constant
+  router area.
 
-### 7-Port Router & Depopulated Crossbar (`HalfRucheRouterRTL`)
+### 7-Port Half Ruche Router & Depopulated Crossbar (`HalfRucheRouterRTL`)
 
 <p align="center">
   <img src="docs/ruchenet-router-uarch.svg"
@@ -64,19 +69,68 @@ connectivity matching Jung et al. (NOCS 2020, Fig. 4):
 
 ---
 
+## Full Ruche & Cornell-Style Tiled Feedthrough Wrappers
+
+<p align="center">
+  <img src="docs/ruchenet-tiled-wrapper.svg"
+       alt="Cornell-Style Single-Macro Tiled Feedthrough Abutment and Full Ruche Crossbar"
+       width="96%"/>
+</p>
+
+### 9-Port Full Ruche (`FullRucheRouterRTL` / `FullRucheNetworkRTL`)
+
+- **Exact 9-port DOR-X crossbars** (Jung et al., NOCS 2020 Fig. 4):
+  - **Full crossbar (`depopulated=False`, 45 crosspoints)**: `N/S` `7:1`,
+    `W/E` `3:1`, `SELF` `9:1`, `RW/RE` `2:1`, `RN/RS` `6:1`.
+  - **Depopulated crossbar (`depopulated=True`, 33 crosspoints)**: `N/S`
+    `5:1`, `W/E` `3:1`, `SELF` `5:1`, `RW/RE` `2:1`, `RN/RS` `4:1`
+    (`-12` crosspoints, `-27%`).
+  - X-to-Y turns from `WEST`/`EAST` (and `RWEST`/`REAST` when
+    `depopulated=False`) may enter `RNORTH`/`RSOUTH` without creating cycles
+    (`X-ruche -> X-local -> Y-ruche -> Y-local -> SELF` is a strict DAG).
+- **Independent channel pipelining**: `FullRucheNetworkRTL` separates
+  `local_channels` and `ruche_channels` so long ruche hops can be pipelined
+  independently via `set_param`.
+
+### Tiled Feedthrough Wrappers (`*RucheTileRTL` / `Tiled*RucheNetworkRTL`)
+
+Following Ou, Agwa, and Batten (NOCS 2020), `HalfRucheTileRTL` and
+`FullRucheTileRTL` wrap the clean 7-/9-port routers with **lane-shifting
+passive feedthrough channels** so `ncols × nrows` identical tile macros abut
+with **exclusively nearest-neighbor top-level connections** (zero long
+inter-tile wires):
+
+- Across each tile on an axis with ruche factor `rf >= 1`:
+  - `send_r*[0]` ← router ruche output (launch onto lane `0`).
+  - `send_r*[k + 1]` ← `fwd_*[k]( recv_r*[k] )` for `k = 0 .. rf - 2`
+    (passive bypass across intermediate tiles; never enters the crossbar).
+  - router ruche input ← `recv_r*[rf - 1]` (deliver after `rf` tiles).
+- `TiledHalfRucheNetworkRTL` and `TiledFullRucheNetworkRTL` are drop-in
+  compatible with `HalfRucheNetworkRTL` / `FullRucheNetworkRTL` and emit a
+  **single identical tile module** instantiated `ncols × nrows` times in
+  SystemVerilog.
+- Feedthrough channels default to combinational wires (`latency=0`,
+  cycle-exact with the direct networks) and can be pipelined per tile via
+  `set_param( 'top.tiles*.fwd_*.construct', latency=N )` (or
+  `'top.dut.tiles*.fwd_*.construct'` inside a test harness), independently of
+  `local_channels`.
+
+---
+
 ## Static Load-Balancing Routing Policies (`route_algo`)
 
-`HalfRucheRouteUnitRTL` supports six compile-time static routing policies at
-the `SELF` injection port (while `RWEST`/`REAST` pass-through ports always
-stay on ruche until `dist_x < r_min`, where `r_min = rf` for full and
-`rf + 1` for depopulated):
+`HalfRucheRouteUnitRTL` and `FullRucheRouteUnitRTL` support six compile-time
+static routing policies at axis entry (`SELF` on X; `SELF`/`WEST`/`EAST`,
+plus `RWEST`/`REAST` when full, on Y), while ruche pass-through ports always
+stay on ruche until `dist < r_min` (`r_min = rf` for full, `rf + 1` for
+depopulated):
 
-| `route_algo` | Eligibility Gate at `SELF` | Notes |
+| `route_algo` | Eligibility Gate at Axis Entry | Notes |
 | :--- | :--- | :--- |
 | `greedy` | `dist >= r_min` | BSG baseline; minimizes unloaded hop count for `rf >= 2`, but starves local links at `rf = 1`. |
 | `parity` | `dist >= r_min` and `even(dist)` | BSG Sec. III `rf = 1` optimization: routes odd distances on local, even on ruche (~50/50 split). |
-| `src_parity` | `dist >= r_min` and `even(pos_x)` | Splits traffic by source column parity; reduces `SELF` head-of-line blocking at `rf = 1`. |
-| `xor_parity` | `dist >= r_min` and `even(pos_x ^ dst_x)` | Checkerboard split across both source and destination parity. |
+| `src_parity` | `dist >= r_min` and `even(pos)` | Splits traffic by source coordinate parity; reduces injection head-of-line blocking at `rf = 1`. |
+| `xor_parity` | `dist >= r_min` and `even(pos ^ dst)` | Checkerboard split across both source and destination parity. |
 | `block_alt` | `dist >= r_min` and `even(dist // rf)` | Alternates by ruche stride block using a synthesizable bitmask LUT (zero hardware divider). |
 | `thresh_2x` | `dist >= 2 * rf + depop` | Keeps short multi-hop flows (`< 2 * rf`) on local links; yields ~50/50 balance at `rf = 2` (depop). |
 
@@ -127,22 +181,40 @@ Cubes minimize latency at `rf = 3`, while full crossbar peaks at `rf = 4`
 ```python
 from pymtl3_net.ocnlib.ifcs.packets import mk_mesh_pkt
 from pymtl3_net.ocnlib.ifcs.positions import mk_mesh_pos
-from pymtl3_net.ruchenet import HalfRucheNetworkRTL
+from pymtl3_net.ruchenet import (
+  HalfRucheNetworkRTL,
+  FullRucheNetworkRTL,
+  TiledFullRucheNetworkRTL,
+)
 
-ncols, nrows = 8, 4
+ncols, nrows = 4, 4
 PktType = mk_mesh_pkt( ncols, nrows, opaque_nbits=4, vc=1, payload_nbits=32 )
 PosType = mk_mesh_pos( ncols, nrows )
 
-net = HalfRucheNetworkRTL(
+# Direct Full Ruche with independent local/ruche channel pipelining
+net = FullRucheNetworkRTL(
   PktType, PosType,
-  ncols        = ncols,
-  nrows        = nrows,
-  ruche_factor = 3,
-  depopulated  = True,
-  route_algo   = 'greedy',
+  ncols          = ncols,
+  nrows          = nrows,
+  ruche_factor_x = 2,
+  ruche_factor_y = 2,
+  depopulated    = True,
+  route_algo     = 'greedy',
 )
-# Optional elaboration-time channel pipelining:
-net.set_param( 'top.channels*.construct', latency=1 )
+net.set_param( 'top.local_channels*.construct', latency=0 )
+net.set_param( 'top.ruche_channels*.construct', latency=1 )
+
+# Single-macro abutted Tiled Full Ruche with per-tile feedthrough pipelining
+tiled = TiledFullRucheNetworkRTL(
+  PktType, PosType,
+  ncols          = ncols,
+  nrows          = nrows,
+  ruche_factor_x = 2,
+  ruche_factor_y = 2,
+  depopulated    = True,
+  route_algo     = 'greedy',
+)
+tiled.set_param( 'top.tiles*.fwd_*.construct', latency=1 )
 ```
 
 Run Python and Verilator tests:
@@ -156,77 +228,14 @@ mkdir -p build_ruche && cd build_ruche
 pytest ../pymtl3_net/ruchenet/test/ --test-verilog=zeros -v
 ```
 
-### Future Extensions
+---
+
+## Future Extensions
 
 `HalfRucheRouterRTL` and `FullRucheRouterRTL` parameterize `InputUnitType`,
 `SwitchUnitType`, and `OutputUnitType` cleanly to support:
 
 1. **Multi-flit wormhole / credit-VC Ruche** using `InputUnitCreditRTL`,
    `SwitchUnitGrantHoldRTL`, and `OutputUnitCreditRTL`.
-
----
-
-## Full Ruche (`FullRucheNetworkRTL`, 9-Port Router)
-
-`FullRucheRouterRTL` and `FullRucheNetworkRTL` extend Half Ruche to both
-axes by adding full-duplex Y-axis ruche channels (`RNORTH`, `RSOUTH`) with
-independent `ruche_factor_x` and `ruche_factor_y` (`rf_y = 0` reduces
-cycle-for-cycle to Half Ruche; `rf_x = rf_y = 0` reduces to a 2D mesh):
-
-- **Exact 9-port DOR-X crossbars** (Jung et al., NOCS 2020 Fig. 4):
-  - **Full crossbar (`depopulated=False`, 45 crosspoints)**: `N/S` `7:1`,
-    `W/E` `3:1`, `SELF` `9:1`, `RW/RE` `2:1`, `RN/RS` `6:1`.
-  - **Depopulated crossbar (`depopulated=True`, 33 crosspoints)**: `N/S`
-    `5:1`, `W/E` `3:1`, `SELF` `5:1`, `RW/RE` `2:1`, `RN/RS` `4:1`.
-  - X-to-Y turns from `WEST`/`EAST` (and `RWEST`/`REAST` when
-    `depopulated=False`) may enter `RNORTH`/`RSOUTH` without creating
-    cycles (`X-ruche → X-local → Y-ruche → Y-local → SELF` is a strict
-    DAG).
-- **Independent channel pipelining**: `FullRucheNetworkRTL` separates
-  `local_channels` and `ruche_channels` so long ruche hops can be
-  pipelined independently via `set_param`.
-
----
-
-## Cornell-Style Tiled Feedthrough Wrappers (`*RucheTileRTL` / `Tiled*RucheNetworkRTL`)
-
-Following Ou, Agwa, and Batten (NOCS 2020), `HalfRucheTileRTL` and
-`FullRucheTileRTL` wrap the clean 7-/9-port routers with **lane-shifting
-passive feedthrough channels** so `ncols × nrows` identical tile macros
-abut with **exclusively nearest-neighbor top-level connections** (zero
-long inter-tile wires):
-
-- Across each tile on an axis with ruche factor `rf >= 1`:
-  - `send_r*[0]` ← router ruche output (launch onto lane `0`).
-  - `send_r*[k + 1]` ← `fwd_*[k]( recv_r*[k] )` for `k = 0 .. rf - 2`
-    (pure bypass across intermediate tiles; never enters the crossbar).
-  - router ruche input ← `recv_r*[rf - 1]` (deliver after `rf` tiles).
-- `TiledHalfRucheNetworkRTL` and `TiledFullRucheNetworkRTL` are drop-in
-  compatible with `HalfRucheNetworkRTL` / `FullRucheNetworkRTL` and emit a
-  **single identical tile module** instantiated `ncols × nrows` times in
-  SystemVerilog.
-- Feedthrough channels default to combinational wires (`latency=0`,
-  cycle-exact with the direct networks) and can be pipelined per tile via
-  `set_param( 'top.dut.tiles*.fwd_*.construct', latency=N )`.
-
-```python
-from pymtl3_net.ocnlib.ifcs.packets import mk_mesh_pkt
-from pymtl3_net.ocnlib.ifcs.positions import mk_mesh_pos
-from pymtl3_net.ruchenet import TiledFullRucheNetworkRTL
-
-ncols, nrows = 4, 4
-PktType = mk_mesh_pkt( ncols, nrows, opaque_nbits=4, vc=1, payload_nbits=32 )
-PosType = mk_mesh_pos( ncols, nrows )
-
-net = TiledFullRucheNetworkRTL(
-  PktType, PosType,
-  ncols          = ncols,
-  nrows          = nrows,
-  ruche_factor_x = 2,
-  ruche_factor_y = 2,
-  depopulated    = True,
-  route_algo     = 'greedy',
-)
-# Optional per-tile feedthrough pipelining:
-net.set_param( 'top.tiles*.fwd_*.construct', latency=1 )
-```
+2. **External/internal concentration (`mesh-c4r2`)** pairing concentrated
+   routers with ruche channels as explored in Ou, Agwa, and Batten (NOCS 2020).

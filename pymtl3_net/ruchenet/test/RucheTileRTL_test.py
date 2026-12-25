@@ -21,10 +21,7 @@ from hypothesis import strategies as st
 import pytest
 
 from pymtl3 import *
-from pymtl3.passes.backends.verilog import (
-  VerilogTranslationPass,
-  VerilogTranslationPass as VTP,
-)
+from pymtl3.passes.backends.verilog import VerilogTranslationPass
 from pymtl3.stdlib.stream import SourceRTL, SinkRTL
 
 from pymtl3_net.ocnlib.ifcs.packets import mk_mesh_pkt
@@ -304,6 +301,44 @@ def test_tiled_feedthrough_pipelining( rf_x, rf_y, depopulated, exp_delta,
 
   assert th_pipe.sim_cycle_count() - th_comb.sim_cycle_count() == exp_delta
 
+def test_tiled_half_fwd_and_local_pipelining( cmdline_opts ):
+  # Single packet (0, 0) -> (3, 1) on 4x2 TiledHalfRucheNetworkRTL
+  # (rf=3, full): (0,0)-RE->(3,0)-N->(3,1) = 2 X-fwd + 1 local N hop.
+  ncols, nrows = 4, 2
+  n            = ncols * nrows
+  PacketType   = mk_mesh_pkt( ncols, nrows, opaque_nbits=4, vc=1,
+                              payload_nbits=16 )
+  src_pkts     = [ [] for _ in range( n ) ]
+  sink_pkts    = [ [] for _ in range( n ) ]
+  pkt          = PacketType( 0, 0, 3, 1, 0, 0xcafe )
+  src_pkts[0].append( pkt )
+  sink_pkts[ n - 1 ].append( pkt )
+
+  kwargs = dict( ruche_factor=3, depopulated=False, route_algo='greedy' )
+
+  th_base = NetHarness(
+    TiledHalfRucheNetworkRTL, PacketType, ncols, nrows, kwargs,
+    src_pkts, sink_pkts,
+  )
+  run_sim( th_base, max_cycles=200 )
+
+  th_fwd = NetHarness(
+    TiledHalfRucheNetworkRTL, PacketType, ncols, nrows, kwargs,
+    src_pkts, sink_pkts,
+  )
+  th_fwd.set_param( 'top.dut.tiles*.fwd_*.construct', latency=1 )
+  run_sim( th_fwd, cmdline_opts, max_cycles=200 )
+
+  th_loc = NetHarness(
+    TiledHalfRucheNetworkRTL, PacketType, ncols, nrows, kwargs,
+    src_pkts, sink_pkts,
+  )
+  th_loc.set_param( 'top.dut.local_channels*.construct', latency=1 )
+  run_sim( th_loc, cmdline_opts, max_cycles=200 )
+
+  assert th_fwd.sim_cycle_count() - th_base.sim_cycle_count() == 2
+  assert th_loc.sim_cycle_count() - th_base.sim_cycle_count() == 1
+
 #-------------------------------------------------------------------------
 # Degenerate dimensions (1x1, 1x4, 4x1)
 #-------------------------------------------------------------------------
@@ -335,28 +370,37 @@ def test_tiled_degenerate_dims( ncols, nrows, cmdline_opts ):
 # Single-macro SystemVerilog verification (1 identical tile definition)
 #-------------------------------------------------------------------------
 
-def test_single_macro_verilog_structure( tmp_path ):
+@pytest.mark.parametrize( 'NetCls, tile_prefix, net_kwargs', [
+  ( TiledHalfRucheNetworkRTL, 'HalfRucheTileRTL',
+    dict( ruche_factor=2 ) ),
+  ( TiledFullRucheNetworkRTL, 'FullRucheTileRTL',
+    dict( ruche_factor_x=2, ruche_factor_y=2 ) ),
+])
+def test_single_macro_verilog_structure( NetCls, tile_prefix, net_kwargs,
+                                         tmp_path ):
   ncols, nrows = 3, 3
   PacketType   = mk_mesh_pkt( ncols, nrows, opaque_nbits=4, vc=1,
                               payload_nbits=16 )
   MeshPos      = mk_mesh_pos( ncols, nrows )
-  dut          = TiledFullRucheNetworkRTL(
+  dut          = NetCls(
     PacketType, MeshPos,
-    ncols=ncols, nrows=nrows, ruche_factor_x=2, ruche_factor_y=2,
+    ncols=ncols, nrows=nrows, **net_kwargs,
   )
   dut.elaborate()
-  dut.set_metadata( VTP.enable, True )
+  dut.set_metadata( VerilogTranslationPass.enable, True )
+  sv_path = tmp_path / f'{tile_prefix.lower()}_net.v'
   dut.set_metadata(
-    VTP.explicit_file_name, str( tmp_path / 'tiled_full_ruche.v' ),
+    VerilogTranslationPass.explicit_file_name, str( sv_path ),
   )
   dut.apply( VerilogTranslationPass() )
 
-  sv        = ( tmp_path / 'tiled_full_ruche.v' ).read_text()
-  tile_defs = re.findall( r'^module\s+(FullRucheTileRTL\w*)', sv, re.M )
+  sv        = sv_path.read_text()
+  tile_defs = re.findall( rf'^module\s+({tile_prefix}\w*)', sv, re.M )
   assert len( tile_defs ) == 1
   tile_mod  = tile_defs[0]
   tile_inst = re.findall( rf'^\s*{tile_mod}\s+tiles__\d+', sv, re.M )
   assert len( tile_inst ) == ncols * nrows
+  assert 'ruche_channels' not in sv
 
 #-------------------------------------------------------------------------
 # Hypothesis property-based random traffic test (TiledFullRucheNetworkRTL)

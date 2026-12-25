@@ -16,6 +16,7 @@ from pymtl3.stdlib.stream.ifcs import RecvIfcRTL, SendIfcRTL
 
 from pymtl3_net.channel.ChannelRTL import ChannelRTL
 
+from .directions import NUM_FULL_RUCHE_PORTS
 from .FullRucheTileRTL import FullRucheTileRTL
 
 #-------------------------------------------------------------------------
@@ -153,4 +154,22 @@ class TiledFullRucheNetworkRTL( Component ):
   #-----------------------------------------------------------------------
 
   def line_trace( s ):
-    return '|'.join([ t.line_trace() for t in s.tiles ])
+    send_lst = []
+    recv_lst = []
+    for t in s.tiles:
+      r = t.router
+      has_recv = any([
+        r.recv[i].val & r.recv[i].rdy
+        for i in range( NUM_FULL_RUCHE_PORTS )
+      ])
+      has_send = any([
+        r.send[i].val & r.send[i].rdy
+        for i in range( NUM_FULL_RUCHE_PORTS )
+      ])
+      if has_send:
+        send_lst.append( f'{r.pos}' )
+      if has_recv:
+        recv_lst.append( f'{r.pos}' )
+    send_str = ','.join( send_lst )
+    recv_str = ','.join( recv_lst )
+    return f' {send_str:3} -> {recv_str:3}'
