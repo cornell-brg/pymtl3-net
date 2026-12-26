@@ -9,6 +9,10 @@ on:
   pull_request:
     branches: [ master ]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,13 +30,23 @@ jobs:
       with:
         python-version: ${{ matrix.python-version }}
 
+    - name: Cache Verilator
+      uses: actions/cache@v4
+      with:
+        path: ~/verilator
+        key: verilator-4.036-${{ runner.os }}
     - name: Install Verilator
       run: |
-        wget https://github.com/cornell-brg/verilator-travisci-cache/raw/master/verilator-travis-4.036.tar.gz
-        tar -C ${HOME} -xzf verilator-travis-4.036.tar.gz
-        echo "VERILATOR_ROOT=${HOME}/verilator" >> $GITHUB_ENV
-        echo "PYMTL_VERILATOR_INCLUDE_DIR=${HOME}/verilator/share/verilator/include" >> $GITHUB_ENV
-        echo "${HOME}/verilator/bin" >> $GITHUB_PATH
+        if [ ! -x "${HOME}/verilator/bin/verilator" ]; then
+          curl -fsSL --retry 6 --retry-all-errors \
+            -o verilator-travis-4.036.tar.gz \
+            https://raw.githubusercontent.com/pymtl/verilator-ci-cache/master/verilator-travis-4.036.tar.gz
+          tar -C "${HOME}" -xzf verilator-travis-4.036.tar.gz
+          rm -f verilator-travis-4.036.tar.gz
+        fi
+        echo "VERILATOR_ROOT=${HOME}/verilator" >> "$GITHUB_ENV"
+        echo "PYMTL_VERILATOR_INCLUDE_DIR=${HOME}/verilator/share/verilator/include" >> "$GITHUB_ENV"
+        echo "${HOME}/verilator/bin" >> "$GITHUB_PATH"
     - name: Check Verilator
       run: |
         echo ${VERILATOR_ROOT}
@@ -90,13 +104,24 @@ jobs:
       with:
         python-version: ${{ matrix.python-version }}
 
+    - name: Cache Verilator
+      uses: actions/cache@v4
+      with:
+        path: ~/verilator
+        key: verilator-4.036-${{ runner.os }}
+
     - name: Install Verilator
       run: |
-        wget -q https://github.com/cornell-brg/verilator-travisci-cache/raw/master/verilator-travis-4.036.tar.gz
-        tar -C ${HOME} -xzf verilator-travis-4.036.tar.gz
-        echo "VERILATOR_ROOT=${HOME}/verilator" >> $GITHUB_ENV
-        echo "PYMTL_VERILATOR_INCLUDE_DIR=${HOME}/verilator/share/verilator/include" >> $GITHUB_ENV
-        echo "${HOME}/verilator/bin" >> $GITHUB_PATH
+        if [ ! -x "${HOME}/verilator/bin/verilator" ]; then
+          curl -fsSL --retry 6 --retry-all-errors \
+            -o verilator-travis-4.036.tar.gz \
+            https://raw.githubusercontent.com/pymtl/verilator-ci-cache/master/verilator-travis-4.036.tar.gz
+          tar -C "${HOME}" -xzf verilator-travis-4.036.tar.gz
+          rm -f verilator-travis-4.036.tar.gz
+        fi
+        echo "VERILATOR_ROOT=${HOME}/verilator" >> "$GITHUB_ENV"
+        echo "PYMTL_VERILATOR_INCLUDE_DIR=${HOME}/verilator/share/verilator/include" >> "$GITHUB_ENV"
+        echo "${HOME}/verilator/bin" >> "$GITHUB_PATH"
 
     - name: Check Verilator
       run: |
