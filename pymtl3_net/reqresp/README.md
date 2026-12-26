@@ -14,7 +14,7 @@
 - **Topology-agnostic protocol adapters**: `ReqAdapterRTL` and
   `RespAdapterRTL` operate on canonical logical messages
   (`{dst, payload}`) and compose cleanly over any compliant transport fabric
-  (`ReqRespXbarRTL`, `ReqRespMeshRTL`, or custom topologies).
+  (`ReqRespXbarRTL`, `ReqRespMeshRTL`, `ReqRespRingRTL`, or custom topologies).
 
 <p align="center">
   <img src="docs/reqresp-overview.svg"
@@ -86,6 +86,7 @@ Any transport fabric instantiated beneath `ReqAdapterRTL` / `RespAdapterRTL`
   fit the routing header plus `plen`:
   - `ReqRespXbarRTL`: `phit_nbits >= dst_nbits + clog2( max_nbody + 1 )`
   - `ReqRespMeshRTL`: `phit_nbits >= XType.nbits + YType.nbits + clog2( max_nbody + 1 )`
+  - `ReqRespRingRTL`: `phit_nbits >= RingPos.nbits + clog2( max_nbody + 1 )`
 
 ---
 
@@ -137,6 +138,11 @@ Any transport fabric instantiated beneath `ReqAdapterRTL` / `RespAdapterRTL`
   Supports colocated defaults (`0..ncols*nrows-1`), arbitrary disjoint/edge
   placements (`req_terminals`, `resp_terminals`), and `1×1` / `1×N` / `N×1`
   degenerate grids.
+- **`ReqRespRingRTL`**: single physical 2-class (4-VC) credit ring
+  (`RingNetworkCreditRTL` or `RingNetworkMflitCreditRTL`, Class `0` = Req on
+  dateline VCs `{0, 1}`, Class `1` = Resp on dateline VCs `{2, 3}`), mapping
+  logical requester/responder IDs to ring node positions via structural LUTs
+  with packet-atomic dateline ejection in multi-flit mode.
 
 ---
 
@@ -152,6 +158,7 @@ Any transport fabric instantiated beneath `ReqAdapterRTL` / `RespAdapterRTL`
 | `msg_types.py` | Cached canonical `mk_net_msg( PayloadType, num_dsts )` builder. |
 | `ReqRespXbarRTL.py` | Single- & multi-flit Request/Response crossbar top-level. |
 | `ReqRespMeshRTL.py` | Single- & multi-flit 2-VC credit Request/Response 2D mesh top-level. |
+| `ReqRespRingRTL.py` | Single- & multi-flit 2-class (4-VC) credit Request/Response ring top-level. |
 
 ---
 
@@ -195,6 +202,27 @@ mesh.set_param( 'top.net.channels*.construct',      latency=2 )
 mesh.set_param( 'top.net.routers*.construct',       RouteUnitType=DORYMeshRouteUnitRTL )
 mesh.set_param( 'top.req_adapters*.construct',      tag_field='txn_id' )
 mesh.set_param( 'top.resp_adapters*.construct',     tag_field='txn_id' )
+```
+
+### Ring (`ReqRespRingRTL`) with Disjoint Placement
+
+```python
+from pymtl3_net.reqresp import DstLogicAddrSlice, ReqRespRingRTL
+
+# 6-node ring: 3 requesters (nodes 0, 2, 4) -> 3 responders (nodes 1, 3, 5)
+# Single physical 2-class (4-VC) credit ring with multi-flit 32b phits
+ring = ReqRespRingRTL(
+  ReqType, RespType,
+  num_routers=6,
+  req_terminals=( 0, 2, 4 ),
+  resp_terminals=( 1, 3, 5 ),
+  max_req_in_flight=4,
+  in_order=True,
+  DstLogicT=DstLogicAddrSlice,
+  phit_nbits=32,
+  credit_line=2,
+)
+ring.set_param( 'top.net.channels*.construct', latency=1 )
 ```
 
 ### Custom `DstLogic`
