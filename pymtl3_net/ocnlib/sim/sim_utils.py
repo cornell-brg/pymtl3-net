@@ -31,8 +31,13 @@ from pymtl3_net.meshnet import (
   MeshNetworkMflitRTL,
   MeshNetworkRTL,
 )
-from pymtl3_net.ocnlib.ifcs.packets import (mk_bfly_pkt, mk_cmesh_pkt, mk_mesh_pkt,
-                                    mk_ring_pkt)
+from pymtl3_net.ocnlib.ifcs.packets import (
+  encode_bfly_dst,
+  mk_bfly_pkt,
+  mk_cmesh_pkt,
+  mk_mesh_pkt,
+  mk_ring_pkt,
+)
 from pymtl3_net.ocnlib.ifcs.positions import mk_bfly_pos, mk_mesh_pos, mk_ring_pos
 from pymtl3_net.ocnlib.sim.CLNetWrapper import CLNetWrapper
 from pymtl3 import *
@@ -714,7 +719,7 @@ def _gen_bfly_pkt( opts, timestamp, src_id ):
 
   dst_id  = _gen_dst_id( opts.pattern, nports, src_id )
   pkt.src = id_type( src_id )
-  pkt.dst = id_type( dst_id )
+  pkt.dst = encode_bfly_dst( kary, nfly, dst_id )
 
   return pkt
 
