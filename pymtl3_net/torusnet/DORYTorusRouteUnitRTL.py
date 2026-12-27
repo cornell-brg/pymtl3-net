@@ -2,137 +2,152 @@
 ==========================================================================
 DORYTorusRouteUnitRTL.py
 ==========================================================================
-A DOR route unit with get/give interface for Torus topology.
+Shortest-path dimension-ordered (DOR-Y) route unit for a 2D torus with
+val/rdy interfaces.
+
+Computes output direction (NORTH, SOUTH, WEST, EAST, SELF) purely from
+`pos` and `recv.msg.(dst_x, dst_y)` without inspecting or mutating any
+`.vc_id`, `src_x`, or `src_y` field on `PacketType`. Out-of-band 2D
+dateline VC promotion and Y-to-X turn VC reset are handled in
+`TorusRouterRTL`.
 
 Author : Yanghui Ou, Cheng Tan
-  Date : June 29, 2019
+  Date : June 29, 2019; Dec 27, 2026
 """
-from copy import deepcopy
-
 from pymtl3 import *
 from pymtl3.stdlib.stream.ifcs import RecvIfcRTL, SendIfcRTL
 
 from .directions import *
 
+#-------------------------------------------------------------------------
+# DORYTorusRouteUnitRTL
+#-------------------------------------------------------------------------
 
 class DORYTorusRouteUnitRTL( Component ):
 
+  #-----------------------------------------------------------------------
+  # construct
+  #-----------------------------------------------------------------------
+
   def construct( s, PacketType, PositionType, ncols=2, nrows=2 ):
+    assert ncols >= 2, 'ncols must be >= 2!'
+    assert nrows >= 2, 'nrows must be >= 2!'
 
     # Constants
+    s.num_outports = 5
+    s.ncols        = ncols
+    s.nrows        = nrows
 
-    num_outports = 5
-    s.ncols = ncols
-    s.nrows = nrows
+    pos_x_nbits  = PositionType.get_field_type( 'pos_x' ).nbits
+    pos_y_nbits  = PositionType.get_field_type( 'pos_y' ).nbits
+    dst_x_nbits  = PacketType.get_field_type( 'dst_x' ).nbits
+    dst_y_nbits  = PacketType.get_field_type( 'dst_y' ).nbits
+    x_dist_nbits = max( clog2( ncols + 1 ), pos_x_nbits, dst_x_nbits )
+    y_dist_nbits = max( clog2( nrows + 1 ), pos_y_nbits, dst_y_nbits )
+    XDistType    = mk_bits( x_dist_nbits )
+    YDistType    = mk_bits( y_dist_nbits )
 
-    # Here we add 1 to avoid overflow
-
-    posx_type     = mk_bits( clog2( ncols ) )
-    posy_type     = mk_bits( clog2( nrows ) )
-    ns_dist_type  = mk_bits( clog2( nrows+1 ) )
-    we_dist_type  = mk_bits( clog2( ncols+1 ) )
-
-    s.last_row_id = nrows-1
-    s.last_col_id = ncols-1
+    s.last_col_id = XDistType( ncols - 1 )
+    s.last_row_id = YDistType( nrows - 1 )
 
     # Interface
-
     s.recv = RecvIfcRTL( PacketType )
-    s.send = [ SendIfcRTL (PacketType) for _ in range ( num_outports ) ]
+    s.send = [ SendIfcRTL( PacketType ) for _ in range( s.num_outports ) ]
     s.pos  = InPort( PositionType )
 
-    # Componets
+    # Wires
+    s.out_dir    = Wire( Bits3     )
+    s.send_rdy   = Wire( Bits5     )
+    s.north_dist = Wire( YDistType )
+    s.south_dist = Wire( YDistType )
+    s.west_dist  = Wire( XDistType )
+    s.east_dist  = Wire( XDistType )
 
-    s.out_dir       = Wire( Bits3        )
-    s.send_rdy      = Wire( Bits5        )
-    s.turning       = Wire( Bits1        )
-    s.north_dist    = Wire( ns_dist_type )
-    s.south_dist    = Wire( ns_dist_type )
-    s.west_dist     = Wire( we_dist_type )
-    s.east_dist     = Wire( we_dist_type )
-    s.send_msg_wire = Wire( PacketType   )
+    # Structural message and ready wiring
+    for i in range( s.num_outports ):
+      s.send_rdy[i] //= s.send[i].rdy
+      s.send[i].msg //= s.recv.msg
 
-    # Connections
-
-    for i in range( num_outports ):
-      s.send_rdy[i]   //= s.send[i].rdy
-      s.send_msg_wire //= s.send[i].msg
-
-    # Calculate distance
-
+    # Shortest-path Y-axis distance (overflow- and underflow-free)
     @update
     def up_ns_dist():
-      if s.recv.msg.dst_y < s.pos.pos_y:
-        s.south_dist @= zext(s.pos.pos_y, ns_dist_type) - zext(s.recv.msg.dst_y, ns_dist_type)
-        s.north_dist @= s.last_row_id - zext(s.pos.pos_y, ns_dist_type) + 1 + zext(s.recv.msg.dst_y, ns_dist_type)
+      if zext( s.recv.msg.dst_y, YDistType ) < zext( s.pos.pos_y, YDistType ):
+        s.south_dist @= (
+          zext( s.pos.pos_y, YDistType ) -
+          zext( s.recv.msg.dst_y, YDistType )
+        )
+        s.north_dist @= (
+          ( s.last_row_id - zext( s.pos.pos_y, YDistType ) ) +
+          zext( s.recv.msg.dst_y, YDistType ) + 1
+        )
       else:
-        s.south_dist @= zext(s.pos.pos_y, ns_dist_type) + 1 + s.last_row_id - zext(s.recv.msg.dst_y, ns_dist_type)
-        s.north_dist @= zext(s.recv.msg.dst_y, ns_dist_type) - zext(s.pos.pos_y, ns_dist_type)
+        s.south_dist @= (
+          ( s.last_row_id - zext( s.recv.msg.dst_y, YDistType ) ) +
+          zext( s.pos.pos_y, YDistType ) + 1
+        )
+        s.north_dist @= (
+          zext( s.recv.msg.dst_y, YDistType ) -
+          zext( s.pos.pos_y, YDistType )
+        )
 
+    # Shortest-path X-axis distance (overflow- and underflow-free)
     @update
     def up_we_dist():
-      if s.recv.msg.dst_x < s.pos.pos_x:
-        s.west_dist @= zext(s.pos.pos_x, we_dist_type) - zext(s.recv.msg.dst_x,we_dist_type)
-        s.east_dist @= s.last_col_id - zext(s.pos.pos_x, we_dist_type) + 1 + zext(s.recv.msg.dst_x, we_dist_type)
+      if zext( s.recv.msg.dst_x, XDistType ) < zext( s.pos.pos_x, XDistType ):
+        s.west_dist @= (
+          zext( s.pos.pos_x, XDistType ) -
+          zext( s.recv.msg.dst_x, XDistType )
+        )
+        s.east_dist @= (
+          ( s.last_col_id - zext( s.pos.pos_x, XDistType ) ) +
+          zext( s.recv.msg.dst_x, XDistType ) + 1
+        )
       else:
-        s.west_dist @= zext(s.pos.pos_x, we_dist_type) + 1 + s.last_col_id - zext(s.recv.msg.dst_x, we_dist_type)
-        s.east_dist @= zext(s.recv.msg.dst_x, we_dist_type) - zext(s.pos.pos_x, we_dist_type)
+        s.west_dist @= (
+          ( s.last_col_id - zext( s.recv.msg.dst_x, XDistType ) ) +
+          zext( s.pos.pos_x, XDistType ) + 1
+        )
+        s.east_dist @= (
+          zext( s.recv.msg.dst_x, XDistType ) -
+          zext( s.pos.pos_x, XDistType )
+        )
 
-    # Routing logic
-
+    # Output direction and valid steering (DOR-Y: Y first, then X)
     @update
     def up_ru_routing():
-
-      s.send_msg_wire @= s.recv.msg
       s.out_dir @= 0
-      s.turning @= 0
-
-      for i in range( num_outports ):
+      for i in range( s.num_outports ):
         s.send[i].val @= 0
 
       if s.recv.val:
-        if (s.pos.pos_x == s.recv.msg.dst_x) & (s.pos.pos_y == s.recv.msg.dst_y):
+        if ( ( zext( s.pos.pos_x, XDistType ) ==
+               zext( s.recv.msg.dst_x, XDistType ) ) &
+             ( zext( s.pos.pos_y, YDistType ) ==
+               zext( s.recv.msg.dst_y, YDistType ) ) ):
           s.out_dir @= SELF
-        elif s.recv.msg.dst_y != s.pos.pos_y:
+        elif ( zext( s.recv.msg.dst_y, YDistType ) !=
+               zext( s.pos.pos_y, YDistType ) ):
           s.out_dir @= NORTH if s.north_dist < s.south_dist else SOUTH
         else:
           s.out_dir @= WEST if s.west_dist < s.east_dist else EAST
-
-        # Turning logic
-
-        s.turning @= ( ( s.recv.msg.src_x == s.pos.pos_x ) &
-                       ( s.recv.msg.src_y != s.pos.pos_y ) &
-                       ( ( s.out_dir == WEST ) | ( s.out_dir == EAST ) ) )
-
-        # Dateline logic
-
-        if s.turning:
-          s.send_msg_wire.vc_id @= 0
-
-        if (s.pos.pos_x == 0) & (s.out_dir == WEST):
-          s.send_msg_wire.vc_id @= 1
-        elif (s.pos.pos_x == s.last_col_id) & (s.out_dir == EAST):
-          s.send_msg_wire.vc_id @= 1
-        elif (s.pos.pos_y == 0) & (s.out_dir == SOUTH):
-          s.send_msg_wire.vc_id @= 1
-        elif (s.pos.pos_y == s.last_row_id) & (s.out_dir == NORTH):
-          s.send_msg_wire.vc_id @= 1
 
         s.send[ s.out_dir ].val @= 1
 
     @update
     def up_ru_recv_rdy():
-      s.recv.rdy @= s.send[ s.out_dir ].rdy
+      s.recv.rdy @= s.send_rdy[ s.out_dir ]
 
-  # Line trace
+  #-----------------------------------------------------------------------
+  # line_trace
+  #-----------------------------------------------------------------------
 
   def line_trace( s ):
-    out_str = "|".join([ str(x) for x in s.send ])
+    out_str = '|'.join([ f'{ifc}' for ifc in s.send ])
     dir_str = (
-      "N" if s.out_dir == NORTH else
-      "S" if s.out_dir == SOUTH else
-      "W" if s.out_dir == WEST  else
-      "E"
+      'N' if s.out_dir == NORTH else
+      'S' if s.out_dir == SOUTH else
+      'W' if s.out_dir == WEST  else
+      'E' if s.out_dir == EAST  else
+      'L'
     )
-    turn_str = "t" if s.turning else " "
-    return f"{s.recv}({dir_str},{turn_str}){out_str}"
+    return f'{s.recv}({dir_str}){out_str}'
