@@ -8,7 +8,7 @@ Convention: The fields/constructor arguments should appear in the order
             of [ <id related>, opaque_nbits, vc, payload_nbits ]
 
 Author : Yanghui Ou, Shunning Jiang
-  Date : Oct 26, 2019
+  Date : Oct 26, 2019; Dec 26, 2026
 """
 from pymtl3 import *
 
@@ -206,6 +206,23 @@ def mk_bfly_pkt( k_ary=2, n_fly=2, opaque_nbits=8, vc=0, payload_nbits=32 ):
       'opaque':  OpqType,
       'payload': PayloadType,
     })
+
+def encode_bfly_dst( k_ary, n_fly, dst_id ):
+  assert k_ary > 1 and n_fly >= 1
+  assert 0 <= dst_id < k_ary ** n_fly
+
+  digit_nbits = clog2( k_ary )
+  DstType     = mk_bits( digit_nbits * n_fly )
+  rem         = dst_id
+  val         = 0
+
+  for i in range( n_fly ):
+    stride = k_ary ** ( n_fly - 1 - i )
+    digit  = rem // stride
+    rem    = rem % stride
+    val    = ( val << digit_nbits ) | digit
+
+  return DstType( val )
 
 #=========================================================================
 # ring packet with timestamp
