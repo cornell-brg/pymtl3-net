@@ -61,7 +61,7 @@ sweeps, smoke testing, VCD waveform dumping, and SystemVerilog generation
 | `ringnet/` | `RingNetworkRTL`, `RingNetworkCL`, `RingNetworkFL` | FL/CL/RTL bidirectional dateline ring |
 | `torusnet/` | `TorusNetworkRTL`, `TorusNetworkCL`, `TorusNetworkFL` | FL/CL/RTL 2D dateline torus |
 | `cmeshnet/` | `CMeshNetworkRTL` | Concentrated 2D mesh |
-| `bflynet/` | `BflyNetworkRTL` | `k`-ary `n`-fly butterfly |
+| [`bflynet/`](pymtl3_net/bflynet/README.md) | `BflyNetworkRTL` | `k`-ary `n`-fly butterfly (non-destructive stage-indexed DTR) |
 | `router/`, `channel/`, `ocnlib/` | `InputUnitCreditRTL`, `OutputUnitCreditRTL`, `SwitchUnit[GrantHold]RTL`, `ChannelCreditRTL`, `PacketizerRTL`, `DepacketizerRTL` | Shared synthesizable RTL primitives & `CreditIfc` adapters |
 
 ---

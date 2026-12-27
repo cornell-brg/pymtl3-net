@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+     viewBox="10 -1 502 233" width="502" height="233" role="img">
+  <title>2-ary 3-fly Butterfly Topology and Digit-Exchange Routing</title>
+  <desc>Base-k digit-exchange butterfly (k=2, n=3, N=8) tracing packet src=5 to dst=2 (010_2) with untouched pkt.dst.</desc>
+  <sodipodi:namedview pagecolor="#ffffff" bordercolor="#666666" inkscape:document-units="px" showgrid="true">
+    <inkscape:grid type="xygrid" spacingx="10" spacingy="10" empspacing="5" snapvisiblegridlinesonly="true"/>
+  </sodipodi:namedview>
+  <defs>
+    <marker id="arrow_787878_xxs" viewBox="0 0 4.4 2.8" markerWidth="4.4" markerHeight="2.8" refX="4.2" refY="1.4" orient="auto" markerUnits="userSpaceOnUse">
+    <path d="M 0,0 L 4.4,1.4 L 0,2.8 L 1.06,1.4 Z" fill="#787878"/>
+  </marker>
+    <marker id="arrow_222222_xxs" viewBox="0 0 4.4 2.8" markerWidth="4.4" markerHeight="2.8" refX="4.2" refY="1.4" orient="auto" markerUnits="userSpaceOnUse">
+    <path d="M 0,0 L 4.4,1.4 L 0,2.8 L 1.06,1.4 Z" fill="#222222"/>
+  </marker>
+    <marker id="arrow_c51717_sm" viewBox="0 0 6.8 4.1" markerWidth="6.8" markerHeight="4.1" refX="6.6" refY="2.05" orient="auto" markerUnits="userSpaceOnUse">
+    <path d="M 0,0 L 6.8,2.05 L 0,4.1 L 1.63,2.05 Z" fill="#c51717"/>
+  </marker>
+  </defs>
+  <rect id="canvas-bg" x="10" y="-1" width="502" height="233" fill="#ffffff" stroke="none"/>
+  <g id="layer-wires" inkscape:groupmode="layer" inkscape:label="Wires &amp; Buses">
+    <path d="M 156,51 L 226,51" fill="none" stroke="#787878" stroke-width="0.8" stroke-linejoin="miter" marker-end="url(#arrow_787878_xxs)"/>
+    <path d="M 156,65 L 226,139" fill="none" stroke="#787878" stroke-width="0.8" stroke-linejoin="miter" marker-end="url(#arrow_787878_xxs)"/>
+    <path d="M 156,95 L 226,95" fill="none" stroke="#787878" stroke-width="0.8" stroke-linejoin="miter" marker-end="url(#arrow_787878_xxs)"/>
+    <path d="M 156,109 L 226,183" fill="none" stroke="#787878" stroke-width="0.8" stroke-linejoin="miter" marker-end="url(#arrow_787878_xxs)"/>
+    <path d="M 156,153 L 226,153" fill="none" stroke="#787878" stroke-width="0.8" stroke-linejoin="miter" marker-end="url(#arrow_787878_xxs)"/>
+    <path d="M 156,183 L 226,109" fill="none" stroke="#787878" stroke-width="0.8" stroke-linejoin="miter" marker-end="url(#arrow_787878_xxs)"/>
+    <path d="M 156,197 L 226,197" fill="none" stroke="#787878" stroke-width="0.8" stroke-linejoin="miter" marker-end="url(#arrow_787878_xxs)"/>
+    <path d="M 290,51 L 360,51" fill="none" stroke="#787878" stroke-width="0.8" stroke-linejoin="miter" marker-end="url(#arrow_787878_xxs)"/>
+    <path d="M 290,95 L 360,65" fill="none" stroke="#787878" stroke-width="0.8" stroke-linejoin="miter" marker-end="url(#arrow_787878_xxs)"/>
+    <path d="M 290,109 L 360,109" fill="none" stroke="#787878" stroke-width="0.8" stroke-linejoin="miter" marker-end="url(#arrow_787878_xxs)"/>
+    <path d="M 290,139 L 360,139" fill="none" stroke="#787878" stroke-width="0.8" stroke-linejoin="miter" marker-end="url(#arrow_787878_xxs)"/>
+    <path d="M 290,153 L 360,183" fill="none" stroke="#787878" stroke-width="0.8" stroke-linejoin="miter" marker-end="url(#arrow_787878_xxs)"/>
+    <path d="M 290,183 L 360,153" fill="none" stroke="#787878" stroke-width="0.8" stroke-linejoin="miter" marker-end="url(#arrow_787878_xxs)"/>
+    <path d="M 290,197 L 360,197" fill="none" stroke="#787878" stroke-width="0.8" stroke-linejoin="miter" marker-end="url(#arrow_787878_xxs)"/>
+    <path d="M 60,51 L 92,51" fill="none" stroke="#222222" stroke-width="0.85" stroke-linejoin="miter" marker-end="url(#arrow_222222_xxs)"/>
+    <path d="M 424,51 L 456,51" fill="none" stroke="#222222" stroke-width="0.85" stroke-linejoin="miter" marker-end="url(#arrow_222222_xxs)"/>
+    <path d="M 60,65 L 92,65" fill="none" stroke="#222222" stroke-width="0.85" stroke-linejoin="miter" marker-end="url(#arrow_222222_xxs)"/>
+    <path d="M 424,65 L 456,65" fill="none" stroke="#222222" stroke-width="0.85" stroke-linejoin="miter" marker-end="url(#arrow_222222_xxs)"/>
+    <path d="M 60,95 L 92,95" fill="none" stroke="#222222" stroke-width="0.85" stroke-linejoin="miter" marker-end="url(#arrow_222222_xxs)"/>
+    <path d="M 424,95 L 456,95" fill="none" stroke="#c51717" stroke-width="1.55" stroke-linejoin="miter" marker-end="url(#arrow_c51717_sm)"/>
+    <path d="M 60,109 L 92,109" fill="none" stroke="#222222" stroke-width="0.85" stroke-linejoin="miter" marker-end="url(#arrow_222222_xxs)"/>
+    <path d="M 424,109 L 456,109" fill="none" stroke="#222222" stroke-width="0.85" stroke-linejoin="miter" marker-end="url(#arrow_222222_xxs)"/>
+    <path d="M 60,139 L 92,139" fill="none" stroke="#222222" stroke-width="0.85" stroke-linejoin="miter" marker-end="url(#arrow_222222_xxs)"/>
+    <path d="M 424,139 L 456,139" fill="none" stroke="#222222" stroke-width="0.85" stroke-linejoin="miter" marker-end="url(#arrow_222222_xxs)"/>
+    <path d="M 60,153 L 91.4,153" fill="none" stroke="#c51717" stroke-width="1.55" stroke-linejoin="miter" marker-end="url(#arrow_c51717_sm)"/>
+    <path d="M 424,153 L 456,153" fill="none" stroke="#222222" stroke-width="0.85" stroke-linejoin="miter" marker-end="url(#arrow_222222_xxs)"/>
+    <path d="M 60,183 L 92,183" fill="none" stroke="#222222" stroke-width="0.85" stroke-linejoin="miter" marker-end="url(#arrow_222222_xxs)"/>
+    <path d="M 424,183 L 456,183" fill="none" stroke="#222222" stroke-width="0.85" stroke-linejoin="miter" marker-end="url(#arrow_222222_xxs)"/>
+    <path d="M 60,197 L 92,197" fill="none" stroke="#222222" stroke-width="0.85" stroke-linejoin="miter" marker-end="url(#arrow_222222_xxs)"/>
+    <path d="M 424,197 L 456,197" fill="none" stroke="#222222" stroke-width="0.85" stroke-linejoin="miter" marker-end="url(#arrow_222222_xxs)"/>
+    <path d="M 156,139 L 225,65" fill="none" stroke="#c51717" stroke-width="1.6" stroke-linejoin="miter" marker-end="url(#arrow_c51717_sm)"/>
+    <path d="M 290,65 L 359,95" fill="none" stroke="#c51717" stroke-width="1.6" stroke-linejoin="miter" marker-end="url(#arrow_c51717_sm)"/>
+  </g>
+  <g id="layer-blocks" inkscape:groupmode="layer" inkscape:label="Modules &amp; Primitives">
+    <g id="box_1" data-kind="node">
+    <rect x="92" y="42" width="64" height="32" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+  </g>
+    <text x="124" y="55.48" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">R(0,0)</text>
+  <text x="124" y="67.66" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">row=00</text>
+    <g id="box_2" data-kind="node">
+    <rect x="92" y="86" width="64" height="32" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+  </g>
+    <text x="124" y="99.48" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">R(1,0)</text>
+  <text x="124" y="111.66" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">row=01</text>
+    <g id="box_3" data-kind="node">
+    <rect x="92" y="130" width="64" height="32" fill="#ecffd7" stroke="#2b5400" stroke-width="1.2"/>
+  </g>
+    <text x="124" y="143.48" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">R(2,0)</text>
+  <text x="124" y="155.66" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">row=10</text>
+    <g id="box_4" data-kind="node">
+    <rect x="92" y="174" width="64" height="32" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+  </g>
+    <text x="124" y="187.48" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">R(3,0)</text>
+  <text x="124" y="199.66" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">row=11</text>
+    <g id="box_5" data-kind="node">
+    <rect x="226" y="42" width="64" height="32" fill="#ecffd7" stroke="#2b5400" stroke-width="1.2"/>
+  </g>
+    <text x="258" y="55.48" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">R(0,1)</text>
+  <text x="258" y="67.66" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">row=00</text>
+    <g id="box_6" data-kind="node">
+    <rect x="226" y="86" width="64" height="32" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+  </g>
+    <text x="258" y="99.48" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">R(1,1)</text>
+  <text x="258" y="111.66" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">row=01</text>
+    <g id="box_7" data-kind="node">
+    <rect x="226" y="130" width="64" height="32" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+  </g>
+    <text x="258" y="143.48" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">R(2,1)</text>
+  <text x="258" y="155.66" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">row=10</text>
+    <g id="box_8" data-kind="node">
+    <rect x="226" y="174" width="64" height="32" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+  </g>
+    <text x="258" y="187.48" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">R(3,1)</text>
+  <text x="258" y="199.66" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">row=11</text>
+    <g id="box_9" data-kind="node">
+    <rect x="360" y="42" width="64" height="32" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+  </g>
+    <text x="392" y="55.48" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">R(0,2)</text>
+  <text x="392" y="67.66" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">row=00</text>
+    <g id="box_10" data-kind="node">
+    <rect x="360" y="86" width="64" height="32" fill="#ecffd7" stroke="#2b5400" stroke-width="1.2"/>
+  </g>
+    <text x="392" y="99.48" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">R(1,2)</text>
+  <text x="392" y="111.66" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">row=01</text>
+    <g id="box_11" data-kind="node">
+    <rect x="360" y="130" width="64" height="32" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+  </g>
+    <text x="392" y="143.48" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">R(2,2)</text>
+  <text x="392" y="155.66" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">row=10</text>
+    <g id="box_12" data-kind="node">
+    <rect x="360" y="174" width="64" height="32" fill="#ffffff" stroke="#000000" stroke-width="0.9"/>
+  </g>
+    <text x="392" y="187.48" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">R(3,2)</text>
+  <text x="392" y="199.66" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">row=11</text>
+  </g>
+  <g id="layer-annotations" inkscape:groupmode="layer" inkscape:label="Labels &amp; Annotations">
+    <text x="124" y="14.91" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="11.5" fill="#000000" text-anchor="middle" font-weight="bold">Stage 0</text>
+    <text x="124" y="27.45" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.2" fill="#000000" text-anchor="middle"><tspan font-style="italic">s</tspan> = 0,  <tspan font-style="italic">d</tspan><tspan font-size="7.34" dy="2.04">0</tspan><tspan dy="-2.04"> = dst[2]</tspan></text>
+    <text x="258" y="14.91" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="11.5" fill="#000000" text-anchor="middle" font-weight="bold">Stage 1</text>
+    <text x="258" y="27.45" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.2" fill="#000000" text-anchor="middle"><tspan font-style="italic">s</tspan> = 1,  <tspan font-style="italic">d</tspan><tspan font-size="7.34" dy="2.04">1</tspan><tspan dy="-2.04"> = dst[1]</tspan></text>
+    <text x="392" y="14.91" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="11.5" fill="#000000" text-anchor="middle" font-weight="bold">Stage 2</text>
+    <text x="392" y="27.45" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.2" fill="#000000" text-anchor="middle"><tspan font-style="italic">s</tspan> = 2,  <tspan font-style="italic">d</tspan><tspan font-size="7.34" dy="2.04">2</tspan><tspan dy="-2.04"> = dst[0]</tspan></text>
+    <text x="191" y="35.28" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#333333" text-anchor="middle">stride = 2 (<tspan font-style="italic">r</tspan><tspan font-size="6.84" dy="1.9">1</tspan><tspan dy="-1.9">)</tspan></text>
+    <text x="325" y="35.28" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#333333" text-anchor="middle">stride = 1 (<tspan font-style="italic">r</tspan><tspan font-size="6.84" dy="1.9">0</tspan><tspan dy="-1.9">)</tspan></text>
+    <text x="56" y="54.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#111111" text-anchor="end">in 0</text>
+    <text x="460" y="54.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#111111" text-anchor="start">out 0</text>
+    <text x="56" y="68.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#111111" text-anchor="end">in 1</text>
+    <text x="460" y="68.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#111111" text-anchor="start">out 1</text>
+    <text x="56" y="98.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#111111" text-anchor="end">in 2</text>
+    <text x="460" y="98.47" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.2" fill="#c51717" text-anchor="start" font-weight="bold">out 2 (010)</text>
+    <text x="56" y="112.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#111111" text-anchor="end">in 3</text>
+    <text x="460" y="112.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#111111" text-anchor="start">out 3</text>
+    <text x="56" y="142.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#111111" text-anchor="end">in 4</text>
+    <text x="460" y="142.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#111111" text-anchor="start">out 4</text>
+    <text x="56" y="156.47" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.2" fill="#c51717" text-anchor="end" font-weight="bold">in 5 (101)</text>
+    <text x="460" y="156.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#111111" text-anchor="start">out 5</text>
+    <text x="56" y="186.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#111111" text-anchor="end">in 6</text>
+    <text x="460" y="186.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#111111" text-anchor="start">out 6</text>
+    <text x="56" y="200.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#111111" text-anchor="end">in 7</text>
+    <text x="460" y="200.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#111111" text-anchor="start">out 7</text>
+    <rect x="161.46" y="96.6" width="17.54" height="11.4" fill="#ffffff" stroke="none"/>
+  <text x="177" y="104.93" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.4" fill="#c51717" text-anchor="end">p=0</text>
+    <rect x="301.03" y="55.6" width="15.94" height="11.4" fill="#ffffff" stroke="none"/>
+  <text x="309" y="63.93" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.4" fill="#c51717" text-anchor="middle">p=1</text>
+    <text x="440" y="89.43" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.4" fill="#c51717" text-anchor="middle">p=0</text>
+    <text x="260" y="223.3" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.6" fill="#000000" text-anchor="middle">Traced (src=5 (101<tspan font-size="6.91" dy="1.92">2</tspan><tspan dy="-1.92">) → dst=2 (010</tspan><tspan font-size="6.91" dy="1.92">2</tspan><tspan dy="-1.92">)):  row 10</tspan><tspan font-size="6.91" dy="1.92">2</tspan><tspan dy="-1.92">  →[d</tspan><tspan font-size="6.91" dy="1.92">0</tspan><tspan dy="-1.92">=0]  row 00</tspan><tspan font-size="6.91" dy="1.92">2</tspan><tspan dy="-1.92">  →[d</tspan><tspan font-size="6.91" dy="1.92">1</tspan><tspan dy="-1.92">=1]  row 01</tspan><tspan font-size="6.91" dy="1.92">2</tspan><tspan dy="-1.92">  →[d</tspan><tspan font-size="6.91" dy="1.92">2</tspan><tspan dy="-1.92">=0]  out 2 (010</tspan><tspan font-size="6.91" dy="1.92">2</tspan><tspan dy="-1.92">), pkt.dst intact</tspan></text>
+  </g>
+</svg>
