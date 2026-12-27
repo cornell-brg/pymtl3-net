@@ -28,18 +28,21 @@ containing $R = k^{n-1}$ routers of radix $k \times k$:
 | Total routers | $n \cdot k^{n-1}$ | 32 | 8 | 27 |
 | Inter-stage channels | $(n - 1) \cdot k^n$ | 48 | 16 | 54 |
 | Total crossbar crosspoints | $n \cdot k^{n+1}$ | 128 | 128 | 243 |
-| Zero-load latency ($L_0$) | $n + (n - 1) \cdot \text{chl\_lat}$ | $4$ (`chl_lat=0`) | $2$ (`chl_lat=0`) | $3$ (`chl_lat=0`) |
+| Zero-load latency ($L_0$) | $n + (n - 1) \cdot L_{\text{ch}}$ | 4 (`chl_lat=0`) | 2 (`chl_lat=0`) | 3 (`chl_lat=0`) |
+
+*(Here $L_{\text{ch}}$ denotes `chl_lat`, the inter-stage channel latency in cycles.)*
 
 ### Stage Wiring Invariant
 
 Write each router's row index $r \in [0, k^{n-1})$ in base $k$ as
 $(r_{n-2}, r_{n-3}, \dots, r_0)$. Between stage $f \in [0, n - 2]$ and stage
 $f + 1$, let $\text{stride} = k^{n - 2 - f}$ and
-$\text{old\_d} = \lfloor r / \text{stride} \rfloor \bmod k$:
+$d_{\text{old}} = \lfloor r / \text{stride} \rfloor \bmod k$:
 
 - Output port $p \in [0, k)$ of router $(r, f)$ connects through a `ChannelRTL`
-  to input port `old_d` of router $(\text{next\_r}, f + 1)$, where
-  $$\text{next\_r} = r + (p - \text{old\_d}) \cdot \text{stride}.$$
+  to input port $d_{\text{old}}$ of router $(r_{\text{next}}, f + 1)$, where
+  $r_{\text{next}} = r + (p - d_{\text{old}}) \cdot \text{stride}$
+  (implemented as `old_d` / `next_r` in `BflyNetworkRTL`).
 - Intuitively, stage $f$ replaces base-$k$ digit $n - 2 - f$ of the router row
   with the packet's stage-$f$ destination digit $d_f$. After $n - 1$ exchanges,
   the packet arrives at stage $n - 1$, row $(d_0, d_1, \dots, d_{n-2})_k$, and
@@ -163,7 +166,7 @@ Key takeaways:
   latency by ~42% (`2.08` vs. `3.62` cycles at 10% load) with half the routers
   (`8` vs. `16`) and ~3.1× fewer crosspoints (`128` vs. `400`).
 - **Single-stage HOL limit**: `16`-ary `1`-fly saturates right around the
-  classic $2 - \sqrt{2} \approx 58.6\%$ input-queued head-of-line blocking limit
+  classic $2 - \sqrt{2} \approx 58.6$% input-queued head-of-line blocking limit
   (measured peak `0.572` at 60% load).
 
 ### 2. Zero Path Diversity: Traffic Pattern Sensitivity (`4`-ary `2`-fly, $N = 16$)
