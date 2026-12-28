@@ -86,7 +86,13 @@ jobs:
             kexpr: 'Credit and Mflit'
           - name: reqresp
             paths: '../pymtl3_net/reqresp'
-            kexpr: ''
+            kexpr: 'not Torus'
+          - name: reqresp-torus-directed
+            paths: '../pymtl3_net/reqresp'
+            kexpr: 'Torus and directed'
+          - name: reqresp-torus-other
+            paths: '../pymtl3_net/reqresp'
+            kexpr: 'Torus and not directed'
           - name: ruchenet-half
             paths: '../pymtl3_net/ruchenet'
             kexpr: 'HalfRuche and not FullRuche and not RucheTile'
