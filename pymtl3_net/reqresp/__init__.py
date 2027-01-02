@@ -5,5 +5,6 @@ from .ReorderBufferRTL import ReorderBufferRTL
 from .ReqAdapterRTL import ReqAdapterRTL
 from .ReqRespMeshRTL import ReqRespMeshRTL
 from .ReqRespRingRTL import ReqRespRingRTL
+from .ReqRespTorusRTL import ReqRespTorusRTL
 from .ReqRespXbarRTL import ReqRespXbarRTL
 from .RespAdapterRTL import RespAdapterRTL

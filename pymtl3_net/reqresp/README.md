@@ -14,7 +14,8 @@
 - **Topology-agnostic protocol adapters**: `ReqAdapterRTL` and
   `RespAdapterRTL` operate on canonical logical messages
   (`{dst, payload}`) and compose cleanly over any compliant transport fabric
-  (`ReqRespXbarRTL`, `ReqRespMeshRTL`, `ReqRespRingRTL`, or custom topologies).
+  (`ReqRespXbarRTL`, `ReqRespMeshRTL`, `ReqRespRingRTL`, `ReqRespTorusRTL`,
+  or custom topologies).
 
 <p align="center">
   <img src="docs/reqresp-overview.svg"
@@ -39,8 +40,8 @@ Any transport fabric instantiated beneath `ReqAdapterRTL` / `RespAdapterRTL`
 | # | Requirement | How `ReqRespXbarRTL` / `ReqRespMeshRTL` Satisfy It |
 | :-: | :--- | :--- |
 | **N1** | **Reliable, lossless delivery**: every accepted request or response packet is delivered exactly once (no silent drops or duplication). | Lossless backpressured `val/rdy` (`Xbar*`) and credit-based (`MeshNetwork*CreditRTL`) links. |
-| **N2** | **Protocol-deadlock freedom (Req/Resp isolation)**: responses must *never* be blocked indefinitely by stalled requests (no cyclic resource dependence `Req -> Resp -> Req`). | `ReqRespXbarRTL` uses physically separate `req_net` and `resp_net` crossbars; `ReqRespMeshRTL` uses a single physical 2-VC credit mesh with isolated `VC 0 = Req` and `VC 1 = Resp` buffers and credit pools. |
-| **N3** | **Routing-deadlock freedom within each class**: packets within the request plane and within the response plane must individually make forward progress. | Single-hop round-robin crossbar (`Xbar*`), or dimension-ordered routing (`DORX` / `DORY` / `MeshRouteUnitRTLMflitXY`) on the 2D mesh. |
+| **N2** | **Protocol-deadlock freedom (Req/Resp isolation)**: responses must *never* be blocked indefinitely by stalled requests (no cyclic resource dependence `Req -> Resp -> Req`). | `ReqRespXbarRTL` uses physically separate `req_net` and `resp_net` crossbars; `ReqRespMeshRTL` uses a 2-VC credit mesh (`VC 0 = Req`, `VC 1 = Resp`); `ReqRespRingRTL` and `ReqRespTorusRTL` use 2-class (4-VC) credit rings/tori (`Class 0 = Req` on `{0, 1}`, `Class 1 = Resp` on `{2, 3}`). |
+| **N3** | **Routing-deadlock freedom within each class**: packets within the request plane and within the response plane must individually make forward progress. | Single-hop round-robin crossbar (`Xbar*`), dimension-ordered routing (`DORX`/`DORY`) on the 2D mesh, or out-of-band dateline VC switching on the ring and 2D torus (plus Y-to-X turn VC reset on the 2D torus). |
 | **N4** | **No network ordering requirement**: the transport *may* deliver packets out of order (across different responders, different paths, or adaptive routes). | `in_order=False` matches returning responses by `slot_idx`; `in_order=True` buffers out-of-order arrivals in `ReorderBufferRTL` and retires in strict FIFO issue order. |
 | **N5** | **Bit-exact payload preservation**: the transport delivers `ReqType` and `RespType` payload bits unmodified (padding/unpadding on asymmetric widths must preserve `[0 : PayloadType.nbits]`). | Single-flit mesh zero-extends to `max(Req.nbits, Resp.nbits)` and slices on ejection; multi-flit uses `PacketizerRTL` / `DepacketizerRTL`. |
 | **N6** | **Strict `val/rdy` terminal handshakes & contiguous per-VC flits**: terminal ports expose independent `RecvIfcRTL` / `SendIfcRTL` streams per class with no combinational `rdy -> val` loop. In multi-flit mode, all flits of a packet arrive contiguously on their VC without interleaving flits from another packet on the same VC. | `MeshNetwork*CreditRTL` exposes per-terminal, per-VC `recv[t][v]` / `send[t][v]` adapters and holds switch grants per VC across multi-flit packets (`SwitchUnitGrantHoldRTL`). |
@@ -87,6 +88,7 @@ Any transport fabric instantiated beneath `ReqAdapterRTL` / `RespAdapterRTL`
   - `ReqRespXbarRTL`: `phit_nbits >= dst_nbits + clog2( max_nbody + 1 )`
   - `ReqRespMeshRTL`: `phit_nbits >= XType.nbits + YType.nbits + clog2( max_nbody + 1 )`
   - `ReqRespRingRTL`: `phit_nbits >= RingPos.nbits + clog2( max_nbody + 1 )`
+  - `ReqRespTorusRTL`: `phit_nbits >= XType.nbits + YType.nbits + clog2( max_nbody + 1 )`
 
 ---
 
@@ -143,6 +145,12 @@ Any transport fabric instantiated beneath `ReqAdapterRTL` / `RespAdapterRTL`
   dateline VCs `{0, 1}`, Class `1` = Resp on dateline VCs `{2, 3}`), mapping
   logical requester/responder IDs to ring node positions via structural LUTs
   with packet-atomic dateline ejection in multi-flit mode.
+- **`ReqRespTorusRTL`**: single physical 2-class (4-VC) credit 2D torus
+  (`TorusNetworkCreditRTL` or `TorusNetworkMflitCreditRTL`, Class `0` = Req
+  on dateline VCs `{0, 1}`, Class `1` = Resp on dateline VCs `{2, 3}`),
+  mapping logical requester/responder IDs to `(x, y)` coordinates via
+  structural LUTs with out-of-band 2D dateline promotion, Y-to-X turn VC
+  reset, and packet-atomic dateline ejection in multi-flit mode.
 
 ---
 
@@ -159,6 +167,7 @@ Any transport fabric instantiated beneath `ReqAdapterRTL` / `RespAdapterRTL`
 | `ReqRespXbarRTL.py` | Single- & multi-flit Request/Response crossbar top-level. |
 | `ReqRespMeshRTL.py` | Single- & multi-flit 2-VC credit Request/Response 2D mesh top-level. |
 | `ReqRespRingRTL.py` | Single- & multi-flit 2-class (4-VC) credit Request/Response ring top-level. |
+| `ReqRespTorusRTL.py` | Single- & multi-flit 2-class (4-VC) credit Request/Response 2D torus top-level. |
 
 ---
 
@@ -223,6 +232,27 @@ ring = ReqRespRingRTL(
   credit_line=2,
 )
 ring.set_param( 'top.net.channels*.construct', latency=1 )
+```
+
+### 2D Torus (`ReqRespTorusRTL`) with Disjoint Placement
+
+```python
+from pymtl3_net.reqresp import DstLogicAddrSlice, ReqRespTorusRTL
+
+# 3x2 torus: 4 edge compute tiles -> 2 center memory banks
+# Single physical 2-class (4-VC) credit 2D torus with multi-flit 32b phits
+torus = ReqRespTorusRTL(
+  ReqType, RespType,
+  ncols=3, nrows=2,
+  req_terminals=( 0, 2, 3, 5 ),
+  resp_terminals=( 1, 4 ),
+  max_req_in_flight=4,
+  in_order=True,
+  DstLogicT=DstLogicAddrSlice,
+  phit_nbits=32,
+  credit_line=2,
+)
+torus.set_param( 'top.net.channels*.construct', latency=1 )
 ```
 
 ### Custom `DstLogic`
