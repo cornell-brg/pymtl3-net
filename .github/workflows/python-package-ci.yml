@@ -96,9 +96,12 @@ jobs:
           - name: ruchenet-tiled
             paths: '../pymtl3_net/ruchenet'
             kexpr: 'RucheTile'
-          - name: torusnet
+          - name: torusnet-valrdy
             paths: '../pymtl3_net/torusnet'
-            kexpr: 'not Mflit'
+            kexpr: 'not Credit and not Mflit'
+          - name: torusnet-credit
+            paths: '../pymtl3_net/torusnet'
+            kexpr: 'Credit and not Mflit'
           - name: networks
             paths: '../pymtl3_net/ringnet ../pymtl3_net/cmeshnet ../pymtl3_net/bflynet ../pymtl3_net/mmxbar'
             kexpr: ''
