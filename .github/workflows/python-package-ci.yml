@@ -102,6 +102,9 @@ jobs:
           - name: torusnet-credit
             paths: '../pymtl3_net/torusnet'
             kexpr: 'TorusNetworkCreditRTL'
+          - name: torusnet-mflit
+            paths: '../pymtl3_net/torusnet'
+            kexpr: 'Mflit'
           - name: networks
             paths: '../pymtl3_net/ringnet ../pymtl3_net/cmeshnet ../pymtl3_net/bflynet ../pymtl3_net/mmxbar'
             kexpr: ''
