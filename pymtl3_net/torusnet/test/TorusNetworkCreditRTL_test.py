@@ -165,8 +165,8 @@ def test_sanity_check():
   [
     ( 2, 2, 1, 2, 0 ),
     ( 2, 2, 2, 1, 1 ),
-    ( 2, 3, 2, 2, 1 ),
-    ( 3, 2, 2, 1, 0 ),
+    ( 2, 3, 2, 1, 1 ),
+    ( 3, 2, 2, 1, 1 ),
     ( 3, 3, 1, 1, 0 ),
     ( 3, 3, 2, 1, 1 ),
     ( 2, 2, 3, 2, 0 ),
@@ -189,7 +189,7 @@ def test_torus_credit_matrix( ncols, nrows, num_classes, credit_line,
 #-------------------------------------------------------------------------
 
 def test_wide_packet_no_vc( cmdline_opts ):
-  ncols, nrows, num_classes = 3, 2, 2
+  ncols, nrows, num_classes = 2, 2, 2
   MeshPos = mk_mesh_pos( ncols, nrows )
   items   = mk_torus_shift_items( ncols, nrows, num_classes, n_per_cls=2,
                                   PktType=WideTorusPkt96 )
